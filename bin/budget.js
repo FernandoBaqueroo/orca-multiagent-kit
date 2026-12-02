@@ -26,6 +26,15 @@ const STRIP = Symbol('strip');
 const THRESHOLD_KEYS = ['threshold', 'umbral'];
 // Un ID de modelo completo (no un alias): es la clave de modelSettings en settings.json.
 const MODEL_ID = /^claude-[A-Za-z0-9.-]+$/;
+/**
+ * El nombre canónico de un modelo, que es la clave de modelSettings (referencia de ajustes de Claude Code):
+ * sin el sufijo de fecha ni «[1m]» (claude-opus-5-5[1m] → claude-opus-5-5). Devuelve null si no es un ID completo.
+ */
+function canonicalModelId(model) {
+  if (typeof model !== 'string') return null;
+  const id = strip1m(model).replace(/-\d{8}$/, '');
+  return MODEL_ID.test(id) ? id : null;
+}
 const RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
 const RENAME_TRIES = 5;
 const EFFORT_ADVICE = 'effortLevel de primer nivel lo ignoran Opus 5.5 y los modelos posteriores: usan modelSettings.<id del modelo>.effortLevel (Claude Code ≥ 2.1.251). Con un alias no sé qué ID es: fija el esfuerzo con /effort en Claude Code, que lo guarda ahí.';
@@ -211,8 +220,8 @@ function buildChanges(state, wanted, { profiles = false } = {}) {
       // Claude Code 2.1.251+ guarda el esfuerzo por modelo (modelSettings.<id>.effortLevel) y los modelos
       // nuevos ignoran el de primer nivel. La clave es el ID completo: con un alias no se sabe cuál es.
       const modelChange = changes.find((ch) => ch.file === t.st.file && ch.key === 'model');
-      const effective = modelChange ? modelChange.to : t.st.data.model;
-      if (typeof effective === 'string' && MODEL_ID.test(effective) && (t.st.data.modelSettings === undefined || isObject(t.st.data.modelSettings))) {
+      const effective = canonicalModelId(modelChange ? modelChange.to : t.st.data.model);
+      if (effective !== null && (t.st.data.modelSettings === undefined || isObject(t.st.data.modelSettings))) {
         const current = isObject(t.st.data.modelSettings) && isObject(t.st.data.modelSettings[effective]) ? t.st.data.modelSettings[effective].effortLevel : undefined;
         if (current !== to) changes.push({ kind: 'json', file: t.st.file, where: t.label, label: 'esfuerzo (modelSettings)', key: 'effortLevel', path: ['modelSettings', effective, 'effortLevel'], from: current, to });
       } else {
@@ -295,7 +304,8 @@ function writeAtomic(file, text) {
   const tmp = `${file}.omk-${process.pid}.tmp`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // «wx»: si ya hay algo con ese nombre (también un enlace), falla en vez de escribir a través de él.
-  fs.writeFileSync(tmp, text, { flag: 'wx' });
+  // El temporal nace con el modo del original (y el chmod posterior salta la umask), nunca más abierto.
+  fs.writeFileSync(tmp, text, st ? { flag: 'wx', mode: st.mode & 0o7777 } : { flag: 'wx' });
   try {
     if (st) fs.chmodSync(tmp, st.mode & 0o7777);
     renameWithRetry(tmp, file);
@@ -578,6 +588,6 @@ async function propose({ agentsHome, project = null, yes = false, dryRun = false
 }
 
 module.exports = {
-  RECOMMENDED, MODELS, EFFORTS, STRIP, HELP, EFFORT_ADVICE, writeAtomic, profilesRoot, readState, findings, verifyWarnings, buildChanges, applyChanges,
+  RECOMMENDED, MODELS, EFFORTS, STRIP, HELP, EFFORT_ADVICE, canonicalModelId, writeAtomic, profilesRoot, readState, findings, verifyWarnings, buildChanges, applyChanges,
   parseArgs, main, propose,
 };
