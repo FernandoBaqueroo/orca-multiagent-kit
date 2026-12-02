@@ -1,8 +1,9 @@
 // Panel lateral del kit en pestañas: lo que espera tu respuesta (Avisos), los agentes activos con
 // su ficha, los worktrees de la orquestación, repartir una tarea entre agentes, el historial, el
-// equipo de roles del proyecto y el kit (acciones y ajustes del plugin). Avisos, Worktrees e
-// Historial viven en src/tabs/; el estado que comparten todas, en src/panel-state.ts. Encima de
-// las pestañas va la acción en curso (src/ui/action-card.tsx): lo que se lanza desde aquí se ve aquí.
+// equipo de roles del proyecto, el consumo (modelo, workers, capturas) y el kit (acciones y ajustes
+// del plugin). Avisos, Worktrees, Historial y Consumo viven en src/tabs/; el estado que comparten
+// todas, en src/panel-state.ts. Encima de las pestañas va la acción en curso
+// (src/ui/action-card.tsx): lo que se lanza desde aquí se ve aquí.
 // Los ajustes son los mismos de Settings → Plugins → Orca Multiagent Kit: cambiarlos aquí o allí
 // es lo mismo, y el worker se entera por `settings.onDidChange`.
 // Orca transpila este fichero al cargarlo: no hay paso de build.
@@ -68,6 +69,7 @@ import {
 import { ask, busy, describeError, outcome } from './panel-state.ts'
 import type { AgentsView } from './protocol.ts'
 import { AutonomyCard, AutonomyOverride, runAutonomy } from './tabs/autonomy.tsx'
+import { Budget } from './tabs/budget.tsx'
 import { History, setupHistory } from './tabs/history.tsx'
 import { Notices, noticesLabel, setupNotices } from './tabs/notices.tsx'
 import { Worktrees, setupWorktrees } from './tabs/worktrees.tsx'
@@ -606,6 +608,9 @@ export default function Panel() {
         </Tab>
         <Tab value="team" label="Equipo" icon="settings">
           <Team />
+        </Tab>
+        <Tab value="budget" label="Consumo" icon="gauge">
+          <Budget />
         </Tab>
         <Tab value="kit" label="Kit" icon="wrench">
           <Stack gap="md">

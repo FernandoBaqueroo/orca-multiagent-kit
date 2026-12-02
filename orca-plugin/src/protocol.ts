@@ -1,5 +1,6 @@
 // Contrato entre el panel (src/panel.tsx y src/tabs/) y el worker (src/worker.ts y src/worker/),
 // declarado una sola vez.
+import type { BudgetSet } from './budget.ts'
 import type { AgentGroup, AgentSummary, Autonomy, KitAction, TaskSource, Team } from './kit.ts'
 
 /** Lo que el panel muestra de los agentes: el resumen de la barra y los activos, agrupados. */
@@ -196,6 +197,17 @@ declare module 'orca' {
       input: { agent: string; task: string; source: TaskSource; autonomy?: Autonomy | null }
       output: Message
     }
+    /** Enseña en un terminal los valores de consumo (`omk budget`). */
+    'budget.show': { output: Message }
+    /**
+     * Cambia solo los valores pedidos con `omk budget set`. `omk` enseña el cambio y pide un «sí»
+     * en su terminal (que contesta el panel con `kit.answer`); nunca se pasa `--yes`.
+     */
+    'budget.apply': { input: { budget: BudgetSet }; output: Message }
+    /** Propone los valores recomendados con `omk budget recomendado`; `profiles` corrige también los perfiles de Orca. */
+    'budget.recommended': { input: { profiles?: boolean }; output: Message }
+    /** Mide el consumo de las sesiones con `omk usage` (solo cifras, solo en esta máquina). */
+    'budget.usage': { output: Message }
     /** Lo que espera a la persona, lo más urgente primero. */
     'notices.list': { output: { items: NoticeItem[] } }
     /**
