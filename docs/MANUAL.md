@@ -184,8 +184,8 @@ Ejemplo de `omk budget`:
     modelo                 opus             ✓
     esfuerzo               high             · sin valor recomendado
     Perfiles de Orca (1)
-    1a2b3c4d modelo        opus[1m]         ! «[1m]»: omk budget set --profiles (quita «[1m]»)
-    1a2b3c4d esfuerzo      xhigh            ·
+    00000000 modelo        opus[1m]         ! «[1m]»: omk budget set --profiles (quita «[1m]»)
+    00000000 esfuerzo      xhigh            ·
     Proyecto ~/dev/mi-app/ORCHESTRATION.md
     workers a la vez       3                ! recomendado 2
     capturas por revisión  sin tope         ! recomendado 10
@@ -201,7 +201,7 @@ Ejemplo de `omk verify` con avisos (sale con 0):
   ✓ Claude Code: skills enlazadas
   ! ~/.claude/settings.json: el modelo «opus[1m]» lleva «[1m]» (contexto de 1M:
     cada mensaje relee mucho más historial)
-  ! perfil de Orca 1a2b3c4d: el modelo «opus[1m]» lleva «[1m]» (contexto de 1M:
+  ! perfil de Orca 00000000: el modelo «opus[1m]» lleva «[1m]» (contexto de 1M:
     cada mensaje relee mucho más historial)
   ! ORCHESTRATION.md: 3 workers simultáneos (recomendado 2)
   ! ORCHESTRATION.md: capturas por revisión visual sin tope (recomendado 10)
