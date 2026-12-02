@@ -182,23 +182,3 @@ test('con una petición en curso solo el botón pulsado dice «Lanzando…»', a
   assert.ok(view.find({ text: 'Ver el actual' }))
   clean(view)
 })
-
-test('la pestaña abierta se guarda; una guardada que ya no existe vuelve a Avisos', async () => {
-  const first = await open()
-  assert.equal(first.view.find({ label: 'Secciones' })?.props.value, 'budget')
-  assert.equal(first.view.persisted.plugin.section, 'budget')
-  await first.view.unmount()
-  const host = mockHost({
-    settings: {},
-    requests: {
-      'agents.summary': () => NO_AGENTS,
-      'kit.action': () => ({ action: null }),
-      'notices.list': () => ({ items: [] }),
-      'worktrees.list': () => ({ groups: [] }),
-      'history.list': () => ({ items: [] })
-    }
-  })
-  view = await mount(panel, { host, persisted: { plugin: { section: 'borrada' } } })
-  assert.equal(view.find({ label: 'Secciones' })?.props.value, 'notices')
-  clean(view)
-})

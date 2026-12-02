@@ -63,10 +63,12 @@ export default defineCheck({
       })
     }
   },
-  // La pestaña Consumo, con su borrador guardado y la pregunta de `omk budget set` encima.
+  // El borrador de la pestaña Consumo guardado y la pregunta de `omk budget set` encima. El panel abre
+  // siempre en Avisos: para ver Consumo, `orca plugin shot . --act` con
+  // {"select":{"label":"Secciones"},"value":"budget"} (ver docs/PLUGIN-ORCA.md).
   'consumo-pregunta': {
     persisted: {
-      plugin: { section: 'budget', budget: { model: 'sonnet', effort: 'high', maxWorkers: '2', maxShots: '10', threshold: '150000', profiles: true } }
+      plugin: { budget: { model: 'sonnet', effort: 'high', maxWorkers: '2', maxShots: '10', threshold: '150000', profiles: true } }
     },
     requests: {
       'kit.action': action({

@@ -131,11 +131,6 @@ const SOURCE_FIELD: Record<TaskSource, { label: string; placeholder: string }> =
   speckit: { label: 'Qué feature (opcional)', placeholder: '003-recargas' }
 }
 
-// Las pestañas del panel; la última que se abre se recuerda entre sesiones (`section`).
-const SECTIONS = ['notices', 'agents', 'worktrees', 'orchestrate', 'history', 'team', 'budget', 'kit'] as const
-const sectionOf = (value: unknown): string => SECTIONS.find((id) => id === value) ?? SECTIONS[0]
-const section = atom<string>('section', SECTIONS[0], { persist: 'plugin', version: 1, migrate: sectionOf })
-
 const preferences = atom<Preferences>(DEFAULTS)
 const agents = atom<AgentsView | null>(null)
 const team = atom<TeamDraft>('team', draftFromPreset('claude'), {
@@ -595,7 +590,7 @@ export default function Panel() {
         </Callout>
       ) : null}
       <ActionCard />
-      <Tabs label="Secciones" value={sectionOf(read(section))} onChange={(value) => set(section, sectionOf(value))}>
+      <Tabs label="Secciones" defaultValue="notices">
         <Tab value="notices" label={noticesLabel()} icon="bell">
           <Notices />
         </Tab>
