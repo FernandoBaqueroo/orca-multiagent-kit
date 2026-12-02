@@ -85,6 +85,12 @@ PLUGROLES="$(grep -oE "name: '[^']+', work:" orca-plugin/src/kit.ts | sed -E "s/
 [ "$TEAMROLES" = "$OLROLES" ] || err "bin/team.js (ROLES) no lista los roles de $OL: ${TEAMROLES}≠ ${OLROLES}"
 [ "$PLUGROLES" = "$OLROLES" ] || err "orca-plugin/src/kit.ts (TEAM_ROLES) no lista los roles de $OL: ${PLUGROLES}≠ ${OLROLES}"
 ok "omk team y el plugin conocen los mismos roles que Olimpo"
+# omk budget y la pestaña Consumo del plugin llevan cada uno sus listas, topes y valores recomendados: deben coincidir.
+budvals() { grep -E "$2" "$1" | grep -oE "'[a-z0-9]+'|\[[0-9]+, [0-9]+\]|[0-9]+" | sort | tr '\n' ' '; }
+BUDCLI="$(budvals bin/budget.js '^const (MODELS|EFFORTS|LIMITS|RECOMMENDED) =')"
+BUDPLUG="$(budvals orca-plugin/src/budget.ts '^export const BUDGET_(MODELS|EFFORTS|LIMITS|RECOMMENDED) =')"
+if [ -n "$BUDCLI" ] && [ "$BUDCLI" = "$BUDPLUG" ]; then ok "omk budget y la pestaña Consumo del plugin tienen los mismos valores"
+else err "orca-plugin/src/budget.ts no coincide con bin/budget.js (modelos, esfuerzos, topes, recomendado): '$BUDPLUG' ≠ '$BUDCLI'"; fi
 
 echo "== rutas neutrales (sin ~/.claude/rules ni ~/.gemini/rules en reglas y skills)"
 # shellcheck disable=SC2088  # se busca el texto literal "~/", no una ruta

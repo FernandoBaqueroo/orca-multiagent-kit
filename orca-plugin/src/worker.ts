@@ -1,7 +1,7 @@
 // Worker del plugin: comandos de paleta del kit, referencia al contrato del worker en los
 // despachos de orquestación, la skill orca en los prompts de arranque, los agentes con nombre en
 // la barra de estado y el panel, sus avisos, y las peticiones del panel (acciones, equipo y repartir).
-// Las pestañas Avisos, Worktrees e Historial y el seguimiento de la acción en curso viven en
+// Las pestañas Avisos, Worktrees, Historial y Consumo y el seguimiento de la acción en curso viven en
 // src/worker/: este núcleo oye a Orca una sola vez y les reparte los sucesos (src/worker/context.ts).
 // Orca transpila este fichero al cargarlo: no hay paso de build.
 import type { OrcaWorkerApi } from 'orca/worker'
@@ -40,6 +40,7 @@ import {
 } from './kit.ts'
 import type { AgentsView } from './protocol.ts'
 import { registerActions } from './worker/actions.ts'
+import { registerBudget } from './worker/budget.ts'
 import { createBus, type KitContext, type TerminalInfo } from './worker/context.ts'
 import { createNodeSystem, type KitSystem } from './worker/system.ts'
 import { registerHistory } from './worker/history.ts'
@@ -462,6 +463,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     renderStatus()
   })
 
+  registerBudget(ctx, { run: runOmk, fromPanel, invalidParams })
   registerNotices(ctx)
   registerWorktrees(ctx)
   registerHistory(ctx)

@@ -18,6 +18,7 @@ Requisitos: Orca ≥ 1.4.248 (hooks y barra de estado) con los plugins activados
 | **Panel · Historial** | Despachos, bloqueos y finales de unidad, runs terminados, planes, respuestas, cambios de modelo, repartos y autonomía, lo más reciente primero, con filtro y «Vaciar historial» (dos pasos) | Las 200 últimas entradas, en el almacenamiento del plugin (`storage:own`, clave `history.v1`) |
 | **Panel · Repartir** | Repartir una tarea entre agentes: eliges de dónde sale el trabajo (lo que escribes, un plan del repo o spec-kit), el coordinador y, si quieres, otra autonomía solo para ese run | Ver [Repartir una tarea](#repartir-una-tarea) |
 | **Panel · Equipo** | La autonomía del proyecto (manual, semi, auto) y quién hace cada rol: equipo predefinido o personalizado, proveedores activos (casillas), revisión cruzada, un proveedor por rol de Olimpo y roles propios del proyecto | «Guardar en el proyecto» abre un terminal con `omk team set --autonomy <nivel>`; «Aplicar al proyecto», con `omk team set --data …`; «Ver el del proyecto», con `omk team`. Ver [Equipo](#equipo) |
+| **Panel · Consumo** | Los cinco valores que más tokens gastan: *Modelo por defecto* (Opus, Sonnet o Haiku; nunca 1M), *Esfuerzo*, *Workers a la vez*, *Capturas por revisión* y *Aviso de conversación larga (tokens)*; la casilla «Corregir también los perfiles de Orca» y los botones «Aplicar», «Recomendado», «Ver el actual» y «Medir consumo» | Cada botón abre un terminal con una orden fija: `omk budget set …` (solo lo que rellenes), `omk budget recomendado`, `omk budget` y `omk usage`. Ver [Consumo](#consumo) |
 | **Panel · Kit** | Botones de verificar, inicializar y actualizar y los cinco ajustes del plugin (los agentes se eligen de una lista, no se escriben) | El panel pide las acciones al worker (`kit.run`, solo esas tres) y lee y escribe los ajustes con `settings` |
 | **Panel · acción en curso** (encima de las pestañas) | Lo último que has lanzado desde el panel o la paleta: en curso, esperando tu respuesta, terminado o fallido, con las últimas líneas de su terminal y, si `omk` pregunta, «Aprobar» y «Rechazar»; si el agente se para en una pantalla de arranque de su CLI que sea decisión tuya (confiar en la carpeta), el botón para seguir | Ver [Acción en curso](#acción-en-curso) |
 | **Avisos** | «U2 · Ariadna — Pagos: bloqueado» al bloquearse un agente; «RUN …: unidades terminadas» cuando acaban todas las unidades lanzadas de un run | Transiciones de `agent.status.changed`; se apagan con *Avisos de agentes* |
@@ -99,6 +100,27 @@ omk team set --autonomy auto                                # §0: manual, semi 
 ```
 
 La tarjeta *Autonomía* de la misma pestaña cambia la línea `- Nivel:` de `ORCHESTRATION.md` §0 (`omk team set --autonomy manual|semi|auto`; el terminal solo recibe uno de esos tres literales). En *Repartir*, «Autonomía de este run» la cambia solo para el coordinador que lanzas: va en su prompt y no toca el fichero.
+
+### Consumo
+
+La pestaña *Consumo* es la cara de `omk budget` ([`MANUAL.md`](MANUAL.md#consumo-omk-budget)). El plugin no lee ficheros, así que no enseña los valores actuales: «Ver el actual» abre un terminal con `omk budget` (marca lo que se sale de lo recomendado) y «Medir consumo», otro con `omk usage` (cifras de tus sesiones, todo en tu máquina).
+
+| Campo del panel | Opción de `omk budget set` | Valores que admite el panel | Dónde lo escribe `omk` |
+|---|---|---|---|
+| Modelo por defecto | `--model` | `opus`, `sonnet`, `haiku` (nunca `[1m]`) | `model` de `~/.claude/settings.json` |
+| Esfuerzo | `--effort` | `low`, `medium`, `high`, `xhigh` | `effortLevel` de `~/.claude/settings.json` |
+| Workers a la vez | `--max-workers` | entero de 1 a 16 | `ORCHESTRATION.md` del proyecto (recomendado 2) |
+| Capturas por revisión | `--max-shots` | entero de 1 a 100 | `ORCHESTRATION.md` del proyecto (recomendado 10; solo las pantallas que cambian) |
+| Aviso de conversación larga (tokens) | `--threshold` | entero de 10000 a 2000000 | `~/.agents/budget.json` (recomendado 150000) |
+| Corregir también los perfiles de Orca | `--profiles` | casilla | `settings.json` de los perfiles de Orca: quita su `[1m]` y les aplica modelo y esfuerzo |
+
+- **Solo lo que rellenas.** Cada campo empieza en «Sin cambiar» (o vacío); «Aplicar» manda a `omk budget set` solo los que has tocado y está desactivado si no hay ninguno o si un número no cabe en su rango. Con la casilla marcada sola, `omk` solo quita el `[1m]` de los perfiles.
+- **Tu «sí», siempre.** `omk budget` enseña el cambio y pregunta `[s/N]` (también por los perfiles de Orca) antes de escribir y hace antes una copia (`omk restore <fecha>` la deshace). La pregunta sale en la tarjeta de la acción en curso, con «Aprobar» y «Rechazar»; el panel **nunca** pasa `--yes`.
+- **«Recomendado»** lanza `omk budget recomendado` (con `--profiles` si la casilla está marcada): modelo sin `[1m]`, 2 workers, 10 capturas y 150000 tokens; también con tu «sí».
+- **Lo que llega al terminal.** El worker valida cada valor (alias y niveles de una lista cerrada, enteros dentro de su tope) y compone la orden con literales; un valor que no pasa se rechaza sin abrir terminal. El borrador se guarda en el panel (almacenamiento del plugin, clave `budget`) y un borrador dañado vuelve a «sin cambiar». `scripts/check.sh` comprueba que las listas, los topes y lo recomendado coinciden con los de `bin/budget.js`.
+- **Versión de `omk`.** Hace falta un `omk` con `budget`; «Medir consumo» necesita además `omk usage`. Con uno anterior el terminal dice «comando desconocido» y la acción queda como fallida.
+
+Sin `effortLevel` en tu `settings.json`, el esfuerzo lo decide Claude Code; los modelos más nuevos pueden ignorarlo (compruébalo con `/effort` en Claude Code).
 
 ### Avisos y tarjeta del plan
 
@@ -204,11 +226,12 @@ DEFERRED:
 
 ```bash
 orca plugin validate orca-plugin --json   # manifiesto como lo carga Orca
-orca plugin test orca-plugin --json       # 210 pruebas: src/**/*.test.ts(x)
+orca plugin test orca-plugin --json       # 237 pruebas: src/**/*.test.ts(x)
 bash tests/test_team.sh                   # omk team sobre una copia de templates/ORCHESTRATION.md
 bash tests/test_update.sh                 # omk update y la línea de cierre que lee el plugin
 orca plugin check orca-plugin --json      # dibuja el panel en cada escenario de src/panel.check.ts
 orca plugin shot orca-plugin --scenario accion-pregunta   # PNG de un escenario (con la ventana de Orca minimizada)
+orca plugin shot local.multiagent-kit --theme dark --width 420 --act '[{"select":{"label":"Secciones"},"value":"budget"}]'   # la pestaña Consumo (--act y --scenario no se combinan; el plugin tiene que estar cargado en Orca)
 orca plugin inspect orca-plugin --json    # qué aporta y qué acceso pide
 bash scripts/check.sh                     # comprobación estática del manifiesto, también en CI (sin Orca)
 ```
