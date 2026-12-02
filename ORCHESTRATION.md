@@ -68,6 +68,9 @@ Todo worktree nuevo queda listo para probar en local antes de que el worker edit
 - Estado del run: `.work/runs/<run>/run.md` (lo escribe solo el coordinador; permite reanudar)
 
 ## 5. No delegar nunca
+- Migraciones destructivas, cambios de auth/permisos, despliegues, rotación de secretos.
 - Publicar una versión (subida de `VERSION`, release, npm), cambios en `release.yml`, cambios en permisos o hooks de `templates/claude-settings.json`.
 
 ## 6. Última actualización: 2026-11-16
+
+<!-- omk:plantilla 04c251 0d9da2 11d7e0 27e834 347bcb 3c7bcd 3fa2db 4d4611 5a0609 71513e 793494 7aac63 8105d6 8c83fa 940a7b 9729b7 9f7559 a463fb aa159f b0933d b0cb6a be62a3 c2ef4a c78f7c d398bd da2deb db7367 e36cc0 ecc27b f45123 fd8022 fe3b13 · apartados de la plantilla del kit ya ofrecidos: lo que borres no vuelve con «omk update» -->
