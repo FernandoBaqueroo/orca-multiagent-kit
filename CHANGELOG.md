@@ -5,6 +5,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Añadido
+- **`omk usage`: mide el consumo de tus sesiones de Claude Code.** Lee los registros locales (`<config de Claude>/projects/**/*.jsonl`, subagentes incluidos, y los perfiles de Orca en Windows), cuenta una sola vez cada mensaje repetido por bloque o copiado a una sesión retomada y da, por sesión, mensajes, tokens releídos de caché, nuevos, escritos en caché, de salida y tamaño del historial, con `⚠` si pasa del umbral (el de `~/.agents/budget.json` o 150.000). Opciones `--since 1d|7d|AAAA-MM-DD`, `--top`, `--session <id>` (solo esa sesión y sus subagentes), `--threshold`, `--projects`, `--json`, `--dir`. Solo cifras y solo en local: por defecto solo el id corto de sesión (8 caracteres), el nombre del proyecto solo con `--projects` y nunca la carpeta codificada del registro; ningún error saca rutas (lo ilegible se cuenta), tolera líneas dañadas o enormes, acota cada cifra y lee en streaming. Pruebas con registros sintéticos (`tests/test_usage.sh`).
+- **`rules/85-consumo.md`: regla de conversación larga para bots.** Con el estado guardado en items y memoria, cuando `omk usage` marca su conversación con `⚠`, el bot avisa a su owner y le propone un chat nuevo; nunca lo abre por su cuenta. Una línea en el núcleo y en `templates/AGENTS.md`, y fila en el router.
+- **Comunicación mínima para agentes que no son el principal** (`rules/95-multi-agent.md` §Comunicación mínima, `rules/10-communication.md`, `worker-contract.md`): silencio mientras trabajan, informe de plantilla fija de ~15 líneas con el detalle a fichero, mensajes entre bots por referencia, solo tres avisos (plan, bloqueo y hecho), revisiones solo con hallazgos y capturas solo de lo que cambia, y encargos cortos que citan las reglas en una línea. Campos nuevos opcionales del informe: `role`, `pr`, `detail`.
+- **Talla y presupuesto por unidad** (`units.md` §Talla y presupuesto): cada unidad lleva talla S, M o L y de ella salen el nivel, el esfuerzo, las rondas de corrección, el tope de capturas y el presupuesto de tokens, que va en el encargo y se compara con el real con `omk usage` (aviso, no corte). Si un worker pasa del umbral, la corrección siguiente va a un worker nuevo con un resumen.
+
+### Cambiado
+- **La skill `orca` exige `--agent` y `--model` en todo worker**, también en revisiones y reintentos, y nunca un modelo con `[1m]`: sin modelo para su nivel, la unidad no se lanza en ese proveedor (`engine-orca.md`, `olimpo.md`, `integrate.md`).
+- **Límites del plan de rondas**: máximo de workers simultáneos 2 (antes 3) y «Capturas por revisión visual» 10, las de `ORCHESTRATION.md`; las capturas, solo de pantallas que cambian (`adapters/artifact.md`).
+- La talla L pasa a ser el tope que se delega (10–15 ficheros o 3–4 pantallas, con `review: cross`); lo que la supera se parte.
+
 ## [1.8.2] - 2026-11-16
 
 ### Corregido

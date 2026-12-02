@@ -82,12 +82,12 @@ Reglas:
 1. Excepción de `ORCHESTRATION.md` §1, si la hay.
 2. Un proveedor activo que tenga modelo para el nivel de la unidad. Unidades `alto` solo van a un proveedor con `alto` asignado.
 3. Si varios valen: reparte para no agotar una cuota, y deja al otro proveedor las revisiones `cross`.
-4. Nivel sin modelo en el proveedor elegido ⇒ se lanza **sin** indicar modelo (el que tenga por defecto) y se anota en el plan. Para `alto` esto no vale: cambia de proveedor o la hace el coordinador.
+4. Nivel sin modelo en el proveedor elegido ⇒ no se lanza ahí sin modelo: el modelo por defecto de una cuenta puede ser el de contexto de 1M. Clasifica lo que ofrece su lista (§Clasificar una familia nueva), cambia de proveedor o la hace el coordinador, y dilo en el plan.
 
 ### Pasar el modelo a cada motor
 | Motor | Cómo |
 |---|---|
-| Orca | `worker-start … --agent <proveedor> --model <modelo> [--effort <esfuerzo>]` (`--effort` exige `--model`) |
+| Orca | `worker-start … --agent <proveedor> --model <modelo> [--effort <esfuerzo>]` en todo worker, revisiones y reintentos incluidos (`--effort` exige `--model`; nunca un modelo con `[1m]`) |
 | Subagentes | El parámetro de modelo del propio entorno, con el valor de `models.md` para ese proveedor |
 | Manual | En las instrucciones al usuario: `U2 → <ruta> (<proveedor>, modelo <modelo>)` |
-El modelo y el rol quedan en `run.md` (`ledger.md`) y en el plan de rondas: el usuario ve qué modelo hará cada unidad antes de decir «sí».
+Si un valor de `models.md` lleva el sufijo `[1m]`, no lo uses: `RISK:` y pide al usuario que lo quite (el fichero es suyo). El modelo y el rol quedan en `run.md` (`ledger.md`) y en el plan de rondas: el usuario ve qué modelo hará cada unidad antes de decir «sí».
