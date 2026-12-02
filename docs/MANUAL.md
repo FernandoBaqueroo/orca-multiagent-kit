@@ -158,7 +158,7 @@ Lo que más tokens gasta: un modelo con contexto de 1M (`[1m]`), muchos workers 
 | Esfuerzo (`low`, `medium`, `high`, `xhigh`) | `effortLevel` de `~/.claude/settings.json` | sin recomendación |
 | Workers a la vez | `Máximo de workers simultáneos` de `ORCHESTRATION.md` | 2 |
 | Capturas por revisión visual | `Capturas por revisión visual` de `ORCHESTRATION.md` (solo las pantallas que cambian) | 10 |
-| Umbral de conversación larga | `threshold` de `~/.agents/budget.json` | 150000 tokens de historial |
+| Umbral de conversación larga | `threshold` de `~/.agents/budget.json` (también se lee `umbral`, como `omk usage`) | 150000 tokens de historial |
 
 ```
 omk budget                         # enseña los valores y marca lo que se sale de lo recomendado
@@ -166,11 +166,13 @@ omk budget set --model sonnet --effort high --max-workers 2 --max-shots 10 --thr
 omk budget recomendado [--profiles] [--yes]
 ```
 
-`set` admite cada opción suelta; enseña el cambio, pregunta `[s/N]` y escribe de forma atómica conservando las demás claves del fichero. Sin terminal hace falta `--yes`. Los alias de modelo no admiten `[1m]` y el esfuerzo solo los valores que documenta Claude Code para `settings.json` (`max` solo vale por sesión). Los modelos más nuevos pueden ignorar `effortLevel` y tomar su propio esfuerzo: compruébalo con `/effort`.
+`set` admite cada opción suelta; enseña el cambio, pregunta `[s/N]` y escribe de forma atómica conservando las demás claves del fichero. Sin terminal hace falta `--yes`. Los alias de modelo no admiten `[1m]` y el esfuerzo solo los valores que documenta Claude Code para `settings.json` (`max` solo vale por sesión). Opus 5.5 y los modelos posteriores **ignoran** el `effortLevel` de primer nivel y usan `modelSettings.<id del modelo>.effortLevel` (Claude Code ≥ 2.1.251, documentado en la referencia de ajustes). `omk budget set --effort` escribe `effortLevel` y, si el `model` de `settings.json` es un ID completo, también `modelSettings.<id>.effortLevel`; con un alias (`opus`, `sonnet`, `haiku`) no puede saber qué ID es y **lo avisa**: fija el esfuerzo con `/effort` en Claude Code, que lo guarda ahí.
+
+Si un `settings.json` o `budget.json` no es JSON válido, `omk budget` no lo toca y lo dice (nunca «ya está así»); un enlace (p. ej. de un gestor de dotfiles) tampoco se reescribe, y la escritura conserva el modo del fichero y reintenta un instante si Windows lo tiene bloqueado.
 
 **Perfiles de Orca** (`<datos de Orca>/claude-profiles/*/home/settings.json`; en Windows, `%APPDATA%\orca\claude-profiles`; con `OMK_ORCA_PROFILES` otra carpeta): son configuración de Orca, así que `verify` solo avisa de un `[1m]` y `omk budget set` te ofrece corregirlo con un «sí» aparte o con `--profiles` (que además aplica a los perfiles `--model` y `--effort`). `--yes` solo no los toca.
 
-**`omk setup`, `omk install` y `omk update` proponen, no imponen:** si falta o se sale algún valor recomendado hacen una pregunta `[s/N]` y, con `--yes`, lo aplican; sin terminal solo avisan. `omk update` no cambia un valor que ya fijaste (un 3 en `ORCHESTRATION.md`) salvo que aceptes; sí añade la línea nueva de capturas con el valor de la plantilla, como con cualquier campo nuevo. La plantilla de `ORCHESTRATION.md` trae 2 workers y 10 capturas.
+**`omk setup`, `omk install` y `omk update` proponen, no imponen:** si falta o se sale algún valor recomendado hacen una pregunta `[s/N]` solo en una terminal interactiva. **`--yes` aprueba el plugin, no el consumo** (el modelo nunca se pisa en silencio): con `--yes` o sin terminal solo avisan. Para aplicar sin preguntar se usa el comando explícito: `omk budget recomendado --yes`. `omk update` no cambia un valor que ya fijaste (un 3 en `ORCHESTRATION.md`) salvo que aceptes; sí añade la línea nueva de capturas con el valor de la plantilla, como con cualquier campo nuevo. La plantilla de `ORCHESTRATION.md` trae 2 workers y 10 capturas.
 
 **`omk verify`** añade avisos de consumo que **no cuentan como fallo** (el código de salida no cambia): `[1m]` en `~/.claude/settings.json` y en cada perfil de Orca, más de 2 workers, capturas sin tope o umbral ausente.
 

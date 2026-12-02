@@ -48,6 +48,9 @@ ${bold('Comandos')}
   ${lime('version')}                               Muestra la versión
   ${lime('help')}                                  Esta ayuda
 
+${bold('Consumo')}  setup, install y update solo proponen los valores recomendados (modelo sin «[1m]», 2 workers, 10 capturas, umbral);
+         --yes aprueba el plugin, no el consumo. Para aplicarlos sin preguntar: omk budget recomendado --yes
+
 ${bold('Agentes')}  claude · antigravity · codex · copilot · cursor · devin (opcional)
 
 ${bold('Ejemplos')}
