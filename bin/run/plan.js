@@ -206,15 +206,10 @@ function computeWorth(rows) {
   const rounds = [...new Set(work.map((row) => row.round))];
   let saving = 0;
   let parallel = false;
-  let sharedAcross = null;
   for (const round of rounds) {
     const group = work.filter((row) => row.round === round);
     saving += group.reduce((sum, row) => sum + row.minutes, 0) - Math.max(...group.map((row) => row.minutes));
-    if (group.length >= 2) {
-      parallel = true;
-      const big = group.find((row) => String(row.size).toUpperCase() === 'L');
-      if (big && !sharedAcross) sharedAcross = big.id;
-    }
+    if (group.length >= 2) parallel = true;
   }
   const sharedFiles = new Set(work.flatMap((row) => row.shared));
   const cost = COST_PER_UNIT * work.length + COST_PER_ROUND * rounds.length + COST_PER_SHARED * sharedFiles.size;
@@ -223,9 +218,6 @@ function computeWorth(rows) {
   if (!parallel) {
     verdict = 'no';
     reason = 'ninguna ronda tiene 2 unidades: no hay nada que paralelizar';
-  } else if (sharedAcross) {
-    verdict = 'no';
-    reason = `divide la unidad L (${sharedAcross}): comparte ronda con otras`;
   } else if (saving < cost) {
     verdict = 'no';
     reason = `el ahorro no cubre el coste: faltan ${cost - saving} min`;
