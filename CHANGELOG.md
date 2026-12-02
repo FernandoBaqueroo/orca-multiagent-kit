@@ -5,6 +5,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-03
+
 ### Corregido
 - **`omk <comando> --help` (o `-h`) enseña la ayuda del comando y sale con 0 sin hacer nada más**, esté donde esté la opción. Hasta ahora `update`, `setup`, `install`, `init <ruta>`, `plugin install` y `gate on|off` la ignoraban y se ejecutaban (descarga del kit, hooks de `~/.claude/settings.json`, plantillas del proyecto, plugin de Orca, puerta de reparto), y `verify`, `adopt`, `restore`, `plugin`, `gate`, `budget`, `backups`, `where` y `version` daban un error o su salida normal en vez de la ayuda. Pruebas en `tests/test_help.sh`, con procesos hijo y red cortados.
 
@@ -249,7 +251,8 @@ Primera versión de **Orca Multiagent Kit**. Une CSR (Claude Session Rules, de [
 ### Eliminado
 - Copias duplicadas de reglas y skills `csr-*` dentro de cada agente, y el plugin `claude-session-rules` de Antigravity.
 
-[Unreleased]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.8.2...v1.9.0
 [1.8.2]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.8.0...v1.8.1
