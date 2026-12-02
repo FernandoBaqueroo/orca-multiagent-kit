@@ -38,6 +38,7 @@ ${bold('Comandos')}
   ${lime('team')}     [set …]                      Enseña o cambia el equipo de roles y la autonomía de ORCHESTRATION.md
   ${lime('gate')}     on|off|status                La puerta de reparto obligatoria de Claude Code (hooks/orca-gate.cjs)
   ${lime('run')}      <subcomando>                 El motor de los runs de la skill orca: estado, rondas, worktrees, merge y limpieza (omk run help)
+  ${lime('usage')}    [--since 7d] [--top N] [--json]  Mide el consumo de tus sesiones de Claude Code (solo cifras, solo en local)
   ${lime('adopt')}    <carpeta-skill>              Comparte una skill externa con todos los agentes
   ${lime('backups')}                               Lista las copias de seguridad
   ${lime('restore')}  <fecha>                      Deshace una instalación (fecha de "omk backups")
@@ -293,6 +294,10 @@ switch (cmd) {
     else process.exitCode = code;
     break;
   }
+
+  case 'usage':
+    require('./usage').main(rest).then((code) => { process.exitCode = code; }, (e) => die(e.message));
+    break;
 
   case 'where':
     console.log(`${bold('kit')}         ${KIT}`);
