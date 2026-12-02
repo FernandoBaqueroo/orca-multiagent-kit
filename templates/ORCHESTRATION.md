@@ -22,7 +22,8 @@
   | Rol | Trabajo | Nivel | Revisión | Guardarraíl |
   |---|---|---|---|---|
   | | | | | |
-- Máximo de workers simultáneos: 3
+- Máximo de workers simultáneos: 2
+- Capturas por revisión visual: 10        <!-- solo las pantallas que cambian; sin número = sin tope -->
 - Commits locales de workers: sí | no
 - Revisión cruzada (otro proveedor revisa el diff): unidades L y sensibles | todas | nunca
 - Reintentos automáticos por unidad: 1

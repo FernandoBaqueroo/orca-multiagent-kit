@@ -174,6 +174,8 @@ async function update({ kit, version, args, installer, standalone, agentsHome, c
   }
   const omkBinary = standalone ? require('./setup').installedOmk() : null;
   good = applyHooks({ kit, agentsHome, project, dryRun: opts.dryRun, skip: opts.noHooks, omkBinary }) && good;
+  // Un valor de consumo que ya fijaste (p. ej. 3 workers) solo cambia si lo aceptas; con --yes se aplica.
+  good = (await require('./budget').propose({ agentsHome, project, yes: opts.yes, dryRun: opts.dryRun })) && good;
   if (!opts.noPlugin) good = (await refreshPlugin({ kit, yes: opts.yes, dryRun: opts.dryRun })) && good;
 
   const pending = project && !opts.dryRun ? uncommittedKitFiles(project) : [];

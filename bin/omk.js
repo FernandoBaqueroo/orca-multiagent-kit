@@ -36,6 +36,7 @@ ${bold('Comandos')}
   ${lime('verify')}                                Comprueba enlaces, imports y copias divergentes
   ${lime('plugin')}   install|status|uninstall     El plugin de Orca del kit (install pide tu aprobación)
   ${lime('team')}     [set …]                      Enseña o cambia el equipo de roles y la autonomía de ORCHESTRATION.md
+  ${lime('budget')}   [set …|recomendado]          Enseña o cambia el consumo: modelo, esfuerzo, workers, capturas y umbral de conversación
   ${lime('gate')}     on|off|status                La puerta de reparto obligatoria de Claude Code (hooks/orca-gate.cjs)
   ${lime('run')}      <subcomando>                 El motor de los runs de la skill orca: estado, rondas, worktrees, merge y limpieza (omk run help)
   ${lime('adopt')}    <carpeta-skill>              Comparte una skill externa con todos los agentes
@@ -55,6 +56,7 @@ ${bold('Ejemplos')}
   omk install --dry-run
   omk init ~/Dev/mi-app
   omk team set --provider claude --provider codex --role casandra=codex
+  omk budget recomendado        ${dim('proponer los valores que gastan menos (pide tu «sí» y hace copia)')}
   omk update --offline          ${dim('sin descargar nada: reaplica esta versión al kit, al proyecto y al plugin')}
   omk adopt ~/.gemini/config/plugins/user-workflows/skills/impeccable
 `;
@@ -84,7 +86,7 @@ function findBash() {
 }
 
 /** Ejecuta install.sh dibujando su salida; resuelve con su código de salida. */
-function installer(args) {
+function installer(args, renderOptions = {}) {
   const child = spawn(findBash(), [path.join(KIT, 'install.sh'), ...args], {
     stdio: ['inherit', 'pipe', 'pipe'],
     env: { ...process.env, OMK_CLI: '1', OMK_EVENTS: '1' },
@@ -93,7 +95,7 @@ function installer(args) {
   // Ctrl+C: deja la terminal limpia (sin el spinner a medias)
   const onInterrupt = () => { process.stdout.write('\r\x1b[2K'); child.kill('SIGINT'); process.exit(130); };
   process.on('SIGINT', onInterrupt);
-  return require('./ui').render(child).finally(() => process.off('SIGINT', onInterrupt));
+  return require('./ui').render(child, renderOptions).finally(() => process.off('SIGINT', onInterrupt));
 }
 
 function runInstaller(args) {
@@ -204,6 +206,14 @@ switch (cmd) {
     process.exitCode = require('./team').main(rest);
     break;
 
+  case 'budget':
+    // exitCode y no exit(): deja terminar de escribir la salida cuando va a una tubería.
+    require('./budget').main(rest, { agentsHome: AGENTS_HOME }).then((code) => { process.exitCode = code; }, (e) => {
+      process.stderr.write(`omk: ${e.message}\n`);
+      process.exitCode = 1;
+    });
+    break;
+
   case 'install':
   case 'i': {
     // ~/.agents, los hooks de reparto de Claude Code y, si el plugin de Orca ya está instalado, su
@@ -235,8 +245,9 @@ switch (cmd) {
       if (code !== 0) return code;
       const omkBinary = STANDALONE ? require('./setup').installedOmk() : null;
       const hooked = applyHooks({ kit: KIT, agentsHome: AGENTS_HOME, dryRun: opts.dryRun, skip: opts.noHooks, omkBinary });
-      if (opts.noPlugin) return hooked ? 0 : 1;
-      return (await refreshPlugin({ kit: KIT, yes: opts.yes, dryRun: opts.dryRun, quiet: true })) && hooked ? 0 : 1;
+      const budgeted = await require('./budget').propose({ agentsHome: AGENTS_HOME, yes: opts.yes, dryRun: opts.dryRun });
+      if (opts.noPlugin) return hooked && budgeted ? 0 : 1;
+      return (await refreshPlugin({ kit: KIT, yes: opts.yes, dryRun: opts.dryRun, quiet: true })) && hooked && budgeted ? 0 : 1;
     }));
     break;
   }
@@ -255,9 +266,14 @@ switch (cmd) {
   }
 
   case 'verify':
-  case 'doctor':
-    runInstaller(['--verify', ...rest]);
+  case 'doctor': {
+    // Además de install.sh --verify, avisos de consumo («[1m]», workers, capturas, umbral). Un aviso
+    // no es un fallo: el código de salida es el de install.sh.
+    const { verifyWarnings } = require('./budget');
+    const warnings = verifyWarnings({ agentsHome: AGENTS_HOME, orchFile: path.join(process.cwd(), 'ORCHESTRATION.md') });
+    installer(['--verify', ...rest], { warnings }).then((code) => process.exit(code));
     break;
+  }
 
   case 'adopt':
     if (!rest[0]) die('falta la carpeta de la skill: omk adopt <carpeta>');

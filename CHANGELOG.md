@@ -5,6 +5,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Añadido
+- **`omk budget`: la configuración de consumo, con tu «sí» y una copia.** `omk budget` enseña el modelo y el esfuerzo de Claude Code (`~/.claude/settings.json` y los perfiles de Orca), los workers simultáneos y las capturas por revisión visual de `ORCHESTRATION.md` y el umbral de conversación larga (`~/.agents/budget.json`), y marca lo que se sale de lo recomendado (modelo sin `[1m]`, 2 workers, 10 capturas, 150000 tokens). `omk budget set --model|--effort|--max-workers|--max-shots|--threshold [--profiles] [--yes]` cambia cada valor por separado y `omk budget recomendado` los propone todos; escribe de forma atómica, conserva las demás claves y valida los valores. `omk setup`, `omk install` y `omk update` proponen los valores recomendados (una pregunta `[s/N]`; con `--yes` los aplican; sin terminal solo avisan) y nunca pisan un valor ya fijado sin tu «sí». `omk verify` avisa de un `[1m]`, de más de 2 workers, de capturas sin tope y de un umbral ausente: un aviso no es un fallo y no cambia el código de salida. Los perfiles de Orca solo se tocan con `--profiles` o con un «sí» aparte. Detalle en `docs/MANUAL.md`.
+
+### Cambiado
+- La plantilla de `ORCHESTRATION.md` pasa a **2 workers simultáneos** (antes 3) y estrena la línea «Capturas por revisión visual: 10». `omk update` añade la línea nueva pero no cambia un valor de workers que ya tengas.
+
 ## [1.8.2] - 2026-11-16
 
 ### Corregido

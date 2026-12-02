@@ -84,8 +84,12 @@ function footer(kind, stamp, dry, todos, infos, started) {
   out();
 }
 
-/** Ejecuta install.sh dibujando sus eventos. Devuelve el código de salida. */
-function render(child) {
+/**
+ * Ejecuta install.sh dibujando sus eventos. Devuelve el código de salida. `warnings` son avisos que se
+ * dibujan antes del resultado (omk verify los trae de la configuración de consumo): un aviso
+ * («::check::warn::») se cuenta aparte y nunca cuenta como fallo ni cambia el código de salida.
+ */
+function render(child, { warnings = [] } = {}) {
   const started = Date.now();
   const queue = [];
   let wake = null;
@@ -101,7 +105,7 @@ function render(child) {
   const todos = [];
   const infos = [];
   let phase = null; // { label, items, since, timer, frame, warn }
-  let checks = { ok: 0, fail: 0 };
+  let checks = { ok: 0, fail: 0, warn: 0 };
 
   const spin = () => {
     if (!tty || !phase) return;
@@ -147,13 +151,18 @@ function render(child) {
         case 'info': infos.push(f.join('::')); break;
         case 'check': {
           const [k, ...t] = f;
-          checks[k === 'fail' ? 'fail' : 'ok'] += k === 'info' ? 0 : 1;
-          out(wrap(lead(t.join('::')), `  ${k === 'ok' ? sym.ok : k === 'fail' ? sym.fail : sym.info} `, '    '));
+          const kind = k === 'fail' || k === 'warn' ? k : 'ok';
+          if (k !== 'info') checks[kind] += 1;
+          out(wrap(lead(t.join('::')), `  ${k === 'ok' ? sym.ok : k === 'fail' ? sym.fail : k === 'warn' ? sym.warn : sym.info} `, '    '));
           break;
         }
         case 'result':
+          for (const text of warnings) {
+            checks.warn += 1;
+            out(wrap(lead(text), `  ${sym.warn} `, '    '));
+          }
           out();
-          if (checks.fail === 0) out(`  ${sym.ok} ${c.bold('Todo correcto')} ${c.grey(checks.ok + ' comprobaciones')}`);
+          if (checks.fail === 0) out(`  ${sym.ok} ${c.bold('Todo correcto')} ${c.grey(checks.ok + ' comprobaciones' + (checks.warn ? ` · ${checks.warn} ${checks.warn === 1 ? 'aviso' : 'avisos'}` : ''))}`);
           else out(`  ${sym.fail} ${c.bold(c.red(checks.fail + (checks.fail > 1 ? ' fallos' : ' fallo')))}  ${c.grey('repáralos con')} ${c.lime(`${CLI} install`)}`);
           out();
           break;
