@@ -350,4 +350,4 @@ function main(args, { cwd = process.cwd(), out = console.log, err = console.erro
   }
 }
 
-module.exports = { main, parseArgs, readTeam, applyTeam, ROLES, MARK };
+module.exports = { main, parseArgs, readTeam, applyTeam, ROLES, MARK, HELP };
