@@ -41,7 +41,7 @@ Opciones:
   --since     solo mensajes desde hace 1d, 7d… (Nd) o desde una fecha AAAA-MM-DD (hora local)
   --top       cuántas sesiones enseñar, las que más releen (por defecto ${DEFAULT_TOP})
   --session   solo la sesión con ese id (los 8 primeros caracteres o el id entero) y sus subagentes;
-              no la recorta --top, y los totales son los suyos
+              --top no la recorta, y los totales son los suyos
   --projects  añade el nombre del proyecto (la última carpeta de su cwd); por defecto no se enseña
   --threshold umbral de historial en tokens (por defecto el de ~/.agents/budget.json, o ${DEFAULT_THRESHOLD})
   --json      salida en JSON, con las mismas cifras
@@ -152,7 +152,8 @@ function projectRoots(env, extra, stats) {
     }
   }
   roots.push(...extra);
-  return roots.filter((dir) => {
+  // La carpeta de Claude Code y CLAUDE_CONFIG_DIR suelen ser la misma: cada una se mira (y se cuenta) una vez.
+  return [...new Set(roots.map((dir) => path.resolve(dir)))].filter((dir) => {
     try {
       return fs.statSync(dir).isDirectory();
     } catch (e) {
@@ -414,7 +415,9 @@ async function main(args, env = process.env, write = (text) => process.stdout.wr
     if (r.over) sum.over++;
     return sum;
   }, { ...emptyTotals(), sessions: 0, over: 0 });
-  const report = { rows, totals, stats, since: opts.since ? localDate(since) : null, threshold, top: opts.top, projects: opts.projects };
+  // Con --session no hay recorte: la sesión pedida y sus subagentes salen enteros, pase lo que pase con --top.
+  const top = opts.session ? Infinity : opts.top;
+  const report = { rows, totals, stats, since: opts.since ? localDate(since) : null, threshold, top, projects: opts.projects };
   if (opts.json) {
     const publicRow = (r) => {
       const out = { ...r };
@@ -426,7 +429,7 @@ async function main(args, env = process.env, write = (text) => process.stdout.wr
       since: report.since,
       threshold,
       totals,
-      sessions: rows.slice(0, opts.top).map(publicRow),
+      sessions: rows.slice(0, top).map(publicRow),
       skipped: { corrupt_lines: stats.corrupt, unreadable_files: stats.unreadable, unreadable_dirs: stats.unreadable_dirs },
     }, null, 2)}\n`);
   } else {

@@ -2,8 +2,9 @@
 # Pruebas de omk usage con registros sintéticos (tests/fixtures/usage): nada de datos reales.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PASS=0; FAIL=0
+PASS=0; FAIL=0; SKIP=0
 ok()   { PASS=$((PASS+1)); printf '  ok    %s\n' "$1"; }
+skip() { SKIP=$((SKIP+1)); printf '  SKIP  %s\n' "$1"; }
 bad()  { FAIL=$((FAIL+1)); printf '  FAIL  %s\n' "$1"; }
 # Si falla, enseña lo que dijo omk: en CI es la única pista.
 check(){ if eval "$2"; then ok "$1"; else bad "$1"; if [ -s "${OUT:-}" ]; then sed "s/^/        │ /" "$OUT"; fi; fi; }
@@ -54,7 +55,8 @@ check "--since que no alcanza nada lo dice"              'usage --since 2026-12-
 check "--top limita las filas, no el total"              'usage --top 1 && said "se enseñan 1" && said "Total: 7 sesiones" && [ "$(grep -c "^[a-f0-9]\{8\}" "$OUT")" = 1 ]'
 check "--session deja solo esa sesión y sus subagentes"  'usage --session ffffffff && said "Total: 2 sesiones (se enseñan 2) · 2 mensajes · 1.000 releídos" && ! said "aaaaaaaa"'
 check "--session acepta el id entero y mayúsculas"       'usage --session BBBBBBBB-2222-4222-8222-222222222222 && said "Total: 1 sesión (se enseñan 1) · 2 mensajes · 11.000 releídos"'
-check "--session no queda fuera de --top"                'usage --json --top 1 --session bbbbbbbb && [ "$(jq_ sessions.0.session)" = bbbbbbbb ] && [ "$(jq_ totals.sessions)" = 1 ] && [ "$(jq_ totals.cache_read)" = 11000 ]'
+check "--session muestra todas sus filas aunque --top sea menor" 'usage --json --top 1 --session ffffffff && [ "$(jq_ sessions.length)" = 2 ] && [ "$(jq_ totals.sessions)" = 2 ]'
+check "--session no queda fuera de --top"              'usage --json --top 1 --session bbbbbbbb && [ "$(jq_ sessions.0.session)" = bbbbbbbb ] && [ "$(jq_ totals.sessions)" = 1 ] && [ "$(jq_ totals.cache_read)" = 11000 ]'
 check "--session sin coincidencias lo dice"              'usage --session 99999999 && said "No hay mensajes con consumo"'
 check "--session inválido sale con error"                '! usage --session xyz && said "--session xyz" && ! usage --session "../etc/passwd" && ! usage --session'
 NOW="$W/ahora"; mkdir -p "$NOW/projects/-sint-reciente"
@@ -94,9 +96,9 @@ PERM="$W/perm"; mkdir -p "$PERM/projects/-sint-x" "$PERM/projects/-sint-y"
 cp "$ROOT/tests/fixtures/usage/projects/-sint-beta/bbbbbbbb-2222-4222-8222-222222222222.jsonl" "$PERM/projects/-sint-y/"
 chmod 000 "$PERM/projects/-sint-x"
 if ls "$PERM/projects/-sint-x" >/dev/null 2>&1; then
-  ok "carpeta sin permiso: omitida (este sistema no la bloquea: no se puede probar)"
+  skip "carpeta sin permiso (este sistema no la bloquea: no se puede probar)"
 else
-  check "una carpeta sin permiso se cuenta y no aborta"  'CLAUDE_CONFIG_DIR="$PERM" usage && said "Total: 1 sesión" && said "1 fichero o carpeta sin poder leer" && ! grep -qF "$W" "$OUT"'
+  check "una carpeta sin permiso se cuenta y no aborta"  'CLAUDE_CONFIG_DIR="$PERM" usage && said "Total: 1 sesión" && said "1 fichero o carpeta sin poder leer" && ! said "2 ficheros" && ! grep -qF "$W" "$OUT"'
 fi
 chmod 755 "$PERM/projects/-sint-x"
 HUGE="$W/huge"; mkdir -p "$HUGE/projects/-sint-h"
@@ -125,4 +127,4 @@ check "sin registros, --json da una lista vacía"         'CLAUDE_CONFIG_DIR="$E
 check "--dir añade otra carpeta de registros"            'CLAUDE_CONFIG_DIR="$EMPTY" usage --dir "$NOW/projects" && said "eeeeeeee"'
 check "omk help lista el comando"                        'node "$ROOT/bin/omk.js" help > "$OUT" && said "usage"'
 
-echo; echo "$PASS ok, $FAIL fallos"; [ "$FAIL" -eq 0 ]
+echo; echo "$PASS ok, $FAIL fallos, $SKIP omitidas"; [ "$FAIL" -eq 0 ]
