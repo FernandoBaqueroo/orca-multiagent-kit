@@ -118,6 +118,7 @@ La pestaña *Consumo* es la cara de `omk budget` ([`MANUAL.md`](MANUAL.md#consum
 - **Tu «sí», siempre.** `omk budget` enseña el cambio y pregunta `[s/N]` (también por los perfiles de Orca) antes de escribir y hace antes una copia (`omk restore <fecha>` la deshace). La pregunta sale en la tarjeta de la acción en curso, con «Aprobar» y «Rechazar»; el panel **nunca** pasa `--yes`.
 - **«Recomendado»** lanza `omk budget recomendado` (con `--profiles` si la casilla está marcada): modelo sin `[1m]`, 2 workers, 10 capturas y 150000 tokens; también con tu «sí».
 - **Lo que llega al terminal.** El worker valida cada valor (alias y niveles de una lista cerrada, enteros dentro de su tope) y compone la orden con literales; un valor que no pasa se rechaza sin abrir terminal. El borrador se guarda en el panel (almacenamiento del plugin, clave `budget`) y un borrador dañado vuelve a «sin cambiar». `scripts/check.sh` comprueba que las listas, los topes y lo recomendado coinciden con los de `bin/budget.js`.
+- **Una petición cada vez.** Mientras una está en curso, todos los botones (y Enter en un campo numérico) quedan inactivos y solo el pulsado dice «Lanzando…». El panel recuerda la última pestaña que abriste (clave `section` del almacenamiento del plugin); si no existe, abre en *Avisos*.
 - **Versión de `omk`.** Hace falta un `omk` con `budget`; «Medir consumo» necesita además `omk usage`. Con uno anterior el terminal dice «comando desconocido» y la acción queda como fallida.
 
 Sin `effortLevel` en tu `settings.json`, el esfuerzo lo decide Claude Code; los modelos más nuevos pueden ignorarlo (compruébalo con `/effort` en Claude Code).
@@ -226,7 +227,7 @@ DEFERRED:
 
 ```bash
 orca plugin validate orca-plugin --json   # manifiesto como lo carga Orca
-orca plugin test orca-plugin --json       # 237 pruebas: src/**/*.test.ts(x)
+orca plugin test orca-plugin --json       # 240 pruebas: src/**/*.test.ts(x)
 bash tests/test_team.sh                   # omk team sobre una copia de templates/ORCHESTRATION.md
 bash tests/test_update.sh                 # omk update y la línea de cierre que lee el plugin
 orca plugin check orca-plugin --json      # dibuja el panel en cada escenario de src/panel.check.ts

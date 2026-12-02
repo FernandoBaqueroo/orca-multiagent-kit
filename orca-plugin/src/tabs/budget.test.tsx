@@ -13,7 +13,11 @@ afterEach(async () => {
 
 type Call = { name: string; input: unknown }
 
-const open = async (action: ActionView | null = null, persisted?: unknown) => {
+const open = async (
+  action: ActionView | null = null,
+  persisted?: unknown,
+  extra: Record<string, (input: never) => unknown> = {}
+) => {
   const calls: Call[] = []
   const answer = (name: string) => (input: unknown) => {
     calls.push({ name, input })
@@ -31,7 +35,8 @@ const open = async (action: ActionView | null = null, persisted?: unknown) => {
       'budget.show': answer('budget.show'),
       'budget.apply': answer('budget.apply'),
       'budget.recommended': answer('budget.recommended'),
-      'budget.usage': answer('budget.usage')
+      'budget.usage': answer('budget.usage'),
+      ...extra
     }
   })
   view = await mount(panel, { host, ...(persisted === undefined ? {} : { persisted: { plugin: { budget: persisted } } }) })
@@ -150,5 +155,50 @@ test('la pregunta de «omk budget» se contesta en la tarjeta de la acción, no 
   assert.match(text(view), /¿Aplico estos cambios\?/)
   await view.press({ text: 'Aprobar' })
   assert.deepEqual(calls, [{ name: 'kit.answer', input: { id: 'a1', approve: true } }])
+  clean(view)
+})
+
+test('Enter en un campo numérico aplica lo rellenado, no con el borrador vacío', async () => {
+  const { view, calls } = await open()
+  await view.type({ label: 'Workers a la vez' }, '', { submit: true })
+  assert.deepEqual(calls, [])
+  await view.type({ label: 'Workers a la vez' }, '2', { submit: true })
+  assert.deepEqual(calls, [{ name: 'budget.apply', input: { budget: { profiles: false, maxWorkers: 2 } } }])
+  clean(view)
+})
+
+test('con una petición en curso solo el botón pulsado dice «Lanzando…»', async () => {
+  const slow = () => new Promise<{ message: string }>((resolve) => setTimeout(() => resolve({ message: 'listo' }), 400))
+  const { view } = await open(null, undefined, { 'budget.show': slow })
+  const pressing = view.press({ text: 'Ver el actual' })
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  const tree = JSON.stringify(view.tree())
+  assert.equal(tree.split('Lanzando…').length - 1, 1)
+  assert.doesNotMatch(tree, /"Ver el actual"/)
+  assert.match(tree, /Medir consumo/)
+  assert.equal(view.find({ text: 'Medir consumo' })?.props.disabled, true)
+  await pressing
+  assert.equal(view.find({ text: 'Lanzando…' }), null)
+  assert.ok(view.find({ text: 'Ver el actual' }))
+  clean(view)
+})
+
+test('la pestaña abierta se guarda; una guardada que ya no existe vuelve a Avisos', async () => {
+  const first = await open()
+  assert.equal(first.view.find({ label: 'Secciones' })?.props.value, 'budget')
+  assert.equal(first.view.persisted.plugin.section, 'budget')
+  await first.view.unmount()
+  const host = mockHost({
+    settings: {},
+    requests: {
+      'agents.summary': () => NO_AGENTS,
+      'kit.action': () => ({ action: null }),
+      'notices.list': () => ({ items: [] }),
+      'worktrees.list': () => ({ groups: [] }),
+      'history.list': () => ({ items: [] })
+    }
+  })
+  view = await mount(panel, { host, persisted: { plugin: { section: 'borrada' } } })
+  assert.equal(view.find({ label: 'Secciones' })?.props.value, 'notices')
   clean(view)
 })

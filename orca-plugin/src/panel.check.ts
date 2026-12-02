@@ -63,11 +63,10 @@ export default defineCheck({
       })
     }
   },
-  // La pestaña Consumo no es la de abajo por defecto: para verla, `orca plugin shot . --act` con
-  // {"select":{"label":"Secciones"},"value":"budget"} (ver docs/PLUGIN-ORCA.md).
+  // La pestaña Consumo, con su borrador guardado y la pregunta de `omk budget set` encima.
   'consumo-pregunta': {
     persisted: {
-      plugin: { budget: { model: 'sonnet', effort: 'high', maxWorkers: '2', maxShots: '10', threshold: '150000', profiles: true } }
+      plugin: { section: 'budget', budget: { model: 'sonnet', effort: 'high', maxWorkers: '2', maxShots: '10', threshold: '150000', profiles: true } }
     },
     requests: {
       'kit.action': action({
@@ -77,7 +76,7 @@ export default defineCheck({
         canAnswer: true,
         lines: [
           '  ! 1 perfil de Orca lleva «[1m]» en el modelo (configuración de Orca, no del kit):',
-          '      + modelo                   perfil de Orca d7b907fd  opus[1m] → sonnet',
+          '      + modelo                   perfil de Orca 1a2b3c4d  opus[1m] → sonnet',
           '',
           '  ◆ Cambios propuestos',
           '      + modelo                   Claude Code  opus[1m] → sonnet',

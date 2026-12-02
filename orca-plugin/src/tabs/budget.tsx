@@ -53,16 +53,24 @@ const range = (field: BudgetNumber) => {
   return `${min}–${max}`
 }
 
+// Cada botón es su propia petición: así solo el pulsado dice «Lanzando…».
+const APPLY = 'budget.apply'
+const RECOMMEND = 'budget.recommended'
+const SHOW = 'budget.show'
+const MEASURE = 'budget.usage'
+
 // Todo se sigue en la tarjeta de la acción en curso: su respuesta no se enseña aquí.
 const TRACKED = { tracked: true }
-const apply = () => {
+// Enter en un campo numérico también llega aquí: sin nada que cambiar, o con otra petición en curso, no hace nada.
+const apply = async () => {
   const budget = budgetFromDraft(read(draft))
-  return budget ? ask('budget', () => plugin.request('budget.apply', { budget }), TRACKED) : Promise.resolve(false)
+  if (!budget || read(busy) !== null) return false
+  return ask(APPLY, () => plugin.request('budget.apply', { budget }), TRACKED)
 }
 const recommended = () =>
-  ask('budget', () => plugin.request('budget.recommended', { profiles: read(draft).profiles }), TRACKED)
-const show = () => ask('budget', () => plugin.request('budget.show'), TRACKED)
-const measure = () => ask('budget', () => plugin.request('budget.usage'), TRACKED)
+  ask(RECOMMEND, () => plugin.request('budget.recommended', { profiles: read(draft).profiles }), TRACKED)
+const show = () => ask(SHOW, () => plugin.request('budget.show'), TRACKED)
+const measure = () => ask(MEASURE, () => plugin.request('budget.usage'), TRACKED)
 
 function NumberField({ field }: { field: BudgetNumber }) {
   const text = read(draft)[field]
@@ -87,7 +95,8 @@ function NumberField({ field }: { field: BudgetNumber }) {
 
 export function Budget() {
   const values = read(draft)
-  const working = read(busy) !== null
+  const current = read(busy)
+  const working = current !== null
   const ready = budgetFromDraft(values) !== null
   const invalid = NUMBER_FIELDS.some((field) => !draftNumber(field, values[field]).ok)
   return (
@@ -114,17 +123,14 @@ export function Budget() {
             onChange={(value) => edit({ effort: isBudgetEffort(value) ? value : KEEP })}
           />
           {NUMBER_FIELDS.map((field) => (
-            <NumberField field={field} />
+            <NumberField key={field} field={field} />
           ))}
           <Checkbox
             label="Corregir también los perfiles de Orca"
+            description="Son configuración de Orca, no del kit: solo se tocan si lo marcas (y con tu «sí»). Quita su «[1m]» y les aplica el modelo y el esfuerzo que elijas."
             checked={values.profiles}
             onChange={(on) => edit({ profiles: on })}
           />
-          <Text size="xs" muted>
-            Son configuración de Orca, no del kit: solo se tocan si lo marcas (y con tu «sí»). Quita su «[1m]» y les
-            aplica el modelo y el esfuerzo que elijas.
-          </Text>
           {invalid ? (
             <Callout tone="warning" icon="warning" title="Revisa los números">
               <Text size="sm">Solo dígitos y dentro del rango que se indica bajo cada campo.</Text>
@@ -134,7 +140,7 @@ export function Budget() {
       </Card>
       <Row gap="xs" wrap>
         <Button icon="check" disabled={working || !ready} onPress={apply}>
-          {read(busy) === 'budget' ? 'Lanzando…' : 'Aplicar'}
+          {current === APPLY ? 'Lanzando…' : 'Aplicar'}
         </Button>
         <Button
           variant="outline"
@@ -143,10 +149,10 @@ export function Budget() {
           tooltip={`omk budget recomendado: modelo sin «[1m]», ${BUDGET_RECOMMENDED.maxWorkers} workers, ${BUDGET_RECOMMENDED.maxShots} capturas y ${BUDGET_RECOMMENDED.threshold} tokens`}
           onPress={recommended}
         >
-          Recomendado
+          {current === RECOMMEND ? 'Lanzando…' : 'Recomendado'}
         </Button>
         <Button variant="outline" icon="file-text" disabled={working} onPress={show}>
-          Ver el actual
+          {current === SHOW ? 'Lanzando…' : 'Ver el actual'}
         </Button>
         <Button
           variant="outline"
@@ -155,7 +161,7 @@ export function Budget() {
           tooltip="omk usage: lee tus sesiones en esta máquina y cuenta tokens; nada sale de ella"
           onPress={measure}
         >
-          Medir consumo
+          {current === MEASURE ? 'Lanzando…' : 'Medir consumo'}
         </Button>
       </Row>
       <Text muted size="xs">
