@@ -296,7 +296,8 @@ switch (cmd) {
   }
 
   case 'usage':
-    require('./usage').main(rest).then((code) => { process.exitCode = code; }, (e) => die(e.message));
+    // Un error inesperado no cuenta su mensaje: puede llevar rutas de los registros.
+    require('./usage').main(rest).then((code) => { process.exitCode = code; }, (e) => die(`usage: error inesperado (${e.code || e.name})`));
     break;
 
   case 'where':

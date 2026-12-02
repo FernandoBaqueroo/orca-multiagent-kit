@@ -2,10 +2,12 @@
 // locales (<config de Claude>/projects/**/*.jsonl, subagentes incluidos).
 //
 // Privacidad (los registros contienen conversaciones): solo se leen y se suman cifras. Del resto de cada
-// línea solo se usan el id del mensaje, la marca de tiempo, el id de sesión y el nombre de la carpeta del
-// proyecto; el contenido de los mensajes, sus herramientas y cualquier ruta que lleven no se guardan ni
-// se imprimen, y nada sale de la máquina. Lo que se imprime pasa por `safeLabel`/`safeNumber`: un
-// registro manipulado no puede colar secuencias de control en el terminal ni cifras que no lo son.
+// línea solo se usan el id del mensaje, la marca de tiempo, el id de sesión (se imprimen sus 8 primeros
+// caracteres, aleatorios) y, solo con --projects, el último componente del cwd. El contenido de los
+// mensajes, sus herramientas y cualquier ruta que lleven no se guardan ni se imprimen, y nada sale de la
+// máquina. Nunca se imprime la carpeta codificada del registro (lleva el usuario y el proyecto): sin cwd,
+// el proyecto sale como «?». Ningún error saca una ruta: se cuenta como «ilegible». Lo que se imprime pasa
+// por `safeLabel`/`safeNumber`: un registro manipulado no cuela secuencias de control ni cifras que no lo son.
 'use strict';
 
 const fs = require('node:fs');
@@ -16,13 +18,19 @@ const DEFAULT_THRESHOLD = 150000;
 const DEFAULT_TOP = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NEWLINE = '\n';
+// Una línea mayor que esto no se acumula en memoria: se descarta y se cuenta. Un mensaje de asistente
+// con su uso pesa decenas de KB; unos pocos MB si lleva un fichero entero escrito por una herramienta.
+const MAX_LINE = 32 * 1024 * 1024;
+// Ninguna cifra de un solo mensaje se acerca a esto: más es un registro manipulado y cuenta 0, y así
+// los totales no desbordan.
+const MAX_TOKENS = 1e9;
 
 const HELP = `Uso:
-  omk usage [--since 1d|7d|AAAA-MM-DD] [--top N] [--threshold <tokens>] [--json] [--dir <carpeta>]
+  omk usage [--since 1d|7d|AAAA-MM-DD] [--top N] [--session <id>] [--threshold <tokens>] [--projects] [--json] [--dir <carpeta>]
 
 Mide el consumo de tus sesiones de Claude Code leyendo sus registros locales (solo cifras: nunca
-imprime mensajes ni rutas, y nada sale de tu ordenador). Una fila por sesión; los subagentes van en
-su propia fila. Las columnas:
+imprime mensajes ni rutas, y nada sale de tu ordenador). Una fila por sesión, con su id corto (8
+caracteres); los subagentes van en su propia fila. Las columnas:
   releídos   tokens leídos de la caché de contexto (lo que cuesta una conversación larga)
   nuevos     tokens de entrada que no estaban en caché
   escritos   tokens escritos en la caché
@@ -32,6 +40,9 @@ su propia fila. Las columnas:
 Opciones:
   --since     solo mensajes desde hace 1d, 7d… (Nd) o desde una fecha AAAA-MM-DD (hora local)
   --top       cuántas sesiones enseñar, las que más releen (por defecto ${DEFAULT_TOP})
+  --session   solo la sesión con ese id (los 8 primeros caracteres o el id entero) y sus subagentes;
+              no la recorta --top, y los totales son los suyos
+  --projects  añade el nombre del proyecto (la última carpeta de su cwd); por defecto no se enseña
   --threshold umbral de historial en tokens (por defecto el de ~/.agents/budget.json, o ${DEFAULT_THRESHOLD})
   --json      salida en JSON, con las mismas cifras
   --dir       otra carpeta de registros (la de «projects»); se puede repetir
@@ -47,10 +58,13 @@ const localDate = (ms) => {
 };
 const format = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-/** Solo cifras enteras y finitas, nunca negativas: lo que venga de un registro no se fía. */
+/** Solo cifras enteras, nunca negativas y de un tamaño razonable por mensaje: lo que venga de un registro no se fía. */
 function safeNumber(value) {
-  return typeof value === 'number' && value >= 0 && value <= Number.MAX_SAFE_INTEGER ? Math.floor(value) : 0;
+  return typeof value === 'number' && value >= 0 && value <= MAX_TOKENS ? Math.floor(value) : 0;
 }
+
+/** Suma que nunca pasa del mayor entero exacto. */
+const add = (a, b) => Math.min(Number.MAX_SAFE_INTEGER, a + b);
 
 /** Texto corto sin caracteres de control ni nada fuera de letras, cifras y signos simples. */
 function safeLabel(value, max = 40) {
@@ -81,21 +95,24 @@ function parsePositive(text, flag, what) {
   return n;
 }
 
-/** Umbral guardado en ~/.agents/budget.json (lo escribe omk budget). Sin fichero o sin cifra válida, el de fábrica. */
-function savedThreshold(agentsHome) {
+/**
+ * Umbral guardado en ~/.agents/budget.json (lo escribe omk budget). Sin fichero o sin cifra válida, el de
+ * fábrica. Un fichero que existe y no se puede leer (permisos, no es un fichero) no aborta: cuenta como ilegible.
+ */
+function savedThreshold(agentsHome, stats = { unreadable: 0 }) {
   try {
     const budget = JSON.parse(fs.readFileSync(path.join(agentsHome, 'budget.json'), 'utf8'));
     for (const key of ['threshold', 'umbral']) {
-      if (Number.isSafeInteger(budget[key]) && budget[key] > 0) return budget[key];
+      if (budget && Number.isSafeInteger(budget[key]) && budget[key] > 0) return budget[key];
     }
   } catch (e) {
-    if (e.code !== 'ENOENT' && !(e instanceof SyntaxError)) throw e;
+    if (e.code && e.code !== 'ENOENT' && e.code !== 'ENOTDIR') stats.unreadable++;
   }
   return DEFAULT_THRESHOLD;
 }
 
 function parseArgs(args) {
-  const opts = { since: null, top: DEFAULT_TOP, threshold: null, json: false, dirs: [], help: false };
+  const opts = { since: null, top: DEFAULT_TOP, threshold: null, session: null, projects: false, json: false, dirs: [], help: false };
   for (let i = 0; i < args.length; i++) {
     const flag = args[i];
     const value = () => {
@@ -103,6 +120,12 @@ function parseArgs(args) {
       return args[++i];
     };
     if (flag === '--json') opts.json = true;
+    else if (flag === '--projects') opts.projects = true;
+    else if (flag === '--session') {
+      const id = value();
+      if (!/^[0-9a-f-]{8,36}$/i.test(id)) throw new Error(`--session ${safeLabel(id)}: usa el id de sesión (8 caracteres o más, como los que enseña omk usage)`);
+      opts.session = id.toLowerCase();
+    }
     else if (flag === '--help' || flag === '-h') opts.help = true;
     else if (flag === '--since') opts.since = value();
     else if (flag === '--top') opts.top = parsePositive(value(), '--top', 'un número de sesiones');
@@ -114,7 +137,7 @@ function parseArgs(args) {
 }
 
 /** Carpetas `projects` donde puede haber registros; solo se usan las que existen. */
-function projectRoots(env, extra) {
+function projectRoots(env, extra, stats) {
   const { claudeDir } = require('./hooks');
   const roots = [path.join(claudeDir(env), 'projects')];
   if (env.CLAUDE_CONFIG_DIR) roots.push(path.join(env.CLAUDE_CONFIG_DIR, 'projects'));
@@ -125,30 +148,32 @@ function projectRoots(env, extra) {
         if (entry.isDirectory()) roots.push(path.join(profiles, entry.name, 'home', 'projects'));
       }
     } catch (e) {
-      if (e.code !== 'ENOENT') throw e;
+      if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') stats.unreadable_dirs++;
     }
   }
   roots.push(...extra);
   return roots.filter((dir) => {
     try {
       return fs.statSync(dir).isDirectory();
-    } catch {
+    } catch (e) {
+      if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') stats.unreadable_dirs++;
       return false;
     }
   });
 }
 
 /** Todos los .jsonl bajo `dir` (proyectos, sesiones y subagents), sin seguir enlaces a carpetas. */
-function listJsonl(dir, out = []) {
+function listJsonl(dir, stats, out = []) {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
+    stats.unreadable_dirs++;
     return out;
   }
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) listJsonl(full, out);
+    if (entry.isDirectory()) listJsonl(full, stats, out);
     else if (entry.isFile() && entry.name.endsWith('.jsonl')) out.push(full);
   }
   return out;
@@ -156,25 +181,44 @@ function listJsonl(dir, out = []) {
 
 const emptyTotals = () => ({ messages: 0, input: 0, cache_read: 0, cache_write: 0, output: 0 });
 
+/** Lo que da `lineIterator` en lugar de una línea que pasa de MAX_LINE. */
+const TOO_LONG = Symbol('línea demasiado larga');
+
 /**
  * Las líneas de un fichero, en streaming. Más rápido que readline (que en registros de gigas es el
- * cuello de botella) y sin copiar de más una línea que cruza muchos bloques.
+ * cuello de botella) y sin copiar de más una línea que cruza muchos bloques. Una línea que pasa de
+ * MAX_LINE no se acumula (un fichero sin saltos de línea no agota la memoria): se salta entera y se da
+ * `TOO_LONG` una sola vez.
  */
 async function* lineIterator(file) {
   const stream = fs.createReadStream(file, { encoding: 'utf8', highWaterMark: 1 << 20 });
   let pending = [];
+  let length = 0;
+  let skipping = false;
   try {
     for await (const chunk of stream) {
       let from = 0;
       for (let at = chunk.indexOf(NEWLINE); at !== -1; at = chunk.indexOf(NEWLINE, from)) {
-        pending.push(chunk.slice(from, at));
-        yield pending.length === 1 ? pending[0] : pending.join('');
+        if (skipping || length + (at - from) > MAX_LINE) yield TOO_LONG;
+        else {
+          pending.push(chunk.slice(from, at));
+          yield pending.length === 1 ? pending[0] : pending.join('');
+        }
         pending = [];
+        length = 0;
+        skipping = false;
         from = at + 1;
       }
-      if (from < chunk.length) pending.push(chunk.slice(from));
+      if (!skipping && from < chunk.length) {
+        length += chunk.length - from;
+        if (length > MAX_LINE) {
+          skipping = true;
+          pending = [];
+        } else pending.push(chunk.slice(from));
+      }
     }
-    if (pending.length) yield pending.join('');
+    if (skipping) yield TOO_LONG;
+    else if (pending.length) yield pending.join('');
   } finally {
     stream.destroy();
   }
@@ -190,6 +234,10 @@ async function readSession(file, since) {
   const meta = { corrupt: 0, project: '', session: '' };
   let order = 0;
   for await (const line of lineIterator(file)) {
+    if (line === TOO_LONG) {
+      meta.corrupt++;
+      continue;
+    }
     // Barato y antes de parsear: la inmensa mayoría de las líneas (mensajes, herramientas) no llevan uso.
     if (!line.includes('"usage"') || !line.includes('"assistant"')) continue;
     let entry;
@@ -221,44 +269,45 @@ async function readSession(file, since) {
     }
     messages.set(key, { ...numbers, at: Number.isFinite(at) ? at : 0, sidechain: entry.isSidechain === true, order: order++ });
     if (!meta.project && typeof entry.cwd === 'string') meta.project = entry.cwd.split(/[\\/]+/).filter(Boolean).pop() || '';
-    if (!meta.session && typeof entry.sessionId === 'string' && /^[0-9a-f-]{8,64}$/i.test(entry.sessionId)) meta.session = entry.sessionId;
+    if (!meta.session && typeof entry.sessionId === 'string' && /^[0-9a-f-]{8,64}$/i.test(entry.sessionId)) meta.session = entry.sessionId.toLowerCase();
   }
   return { messages, meta };
 }
 
 /** Une los mensajes de un registro a la fila de su sesión; `seen` evita contar dos veces un mensaje copiado a otro registro. */
 function summarize(file, root, parsed, seen, threshold) {
-  const row = { ...emptyTotals(), context: 0, date: '', project: '', session: '', subagent: false, over: false };
+  const row = { ...emptyTotals(), context: 0, date: '', project: '', session: '', sessionId: '', subagent: false, over: false };
   row.subagent = path.relative(root, file).split(path.sep).includes('subagents');
   let last = null;
   for (const [key, msg] of parsed.messages) {
     if (seen.has(key)) continue;
     seen.add(key);
     row.messages++;
-    row.input += msg.input;
-    row.cache_read += msg.cache_read;
-    row.cache_write += msg.cache_write;
-    row.output += msg.output;
+    row.input = add(row.input, msg.input);
+    row.cache_read = add(row.cache_read, msg.cache_read);
+    row.cache_write = add(row.cache_write, msg.cache_write);
+    row.output = add(row.output, msg.output);
     if ((row.subagent || !msg.sidechain) && (!last || msg.at > last.at || (msg.at === last.at && msg.order > last.order))) last = msg;
     if (msg.at && (!row.date || msg.at > Date.parse(row.date))) row.date = new Date(msg.at).toISOString();
   }
   if (!row.messages) return null;
-  row.context = last ? last.input + last.cache_read + last.cache_write : 0;
+  row.context = last ? add(add(last.input, last.cache_read), last.cache_write) : 0;
   row.over = row.context > threshold;
-  row.project = safeLabel(parsed.meta.project || path.basename(path.dirname(file)), 40) || '?';
-  row.session = safeLabel(parsed.meta.session, 36).slice(0, 8);
+  // Sin cwd, «?»: la carpeta del registro está codificada con la ruta del usuario y nunca se imprime.
+  row.project = safeLabel(parsed.meta.project, 40) || '?';
+  row.sessionId = parsed.meta.session;
+  row.session = parsed.meta.session.slice(0, 8);
   row.date = row.date ? row.date.slice(0, 10) : '';
   return row;
 }
 
-async function collect(roots, since, threshold) {
+async function collect(roots, since, threshold, stats) {
   const rows = [];
   const seenFiles = new Set();
   const seenMessages = new Set();
-  const stats = { files: 0, unreadable: 0, corrupt: 0 };
   const files = [];
   for (const root of roots) {
-    for (const file of listJsonl(root)) {
+    for (const file of listJsonl(root, stats)) {
       let real;
       let mtime;
       try {
@@ -288,7 +337,7 @@ async function collect(roots, since, threshold) {
     const row = summarize(file, root, parsed, seenMessages, threshold);
     if (row) rows.push(row);
   }
-  return { rows, stats };
+  return rows;
 }
 
 function render(report) {
@@ -313,7 +362,7 @@ function render(report) {
       mark: r.over ? '⚠' : '',
     }));
     const columns = [
-      ['id', 'sesión', 'l'], ['project', 'proyecto', 'l'], ['date', 'fecha', 'l'], ['messages', 'msgs', 'r'],
+      ['id', 'sesión', 'l'], ...(report.projects ? [['project', 'proyecto', 'l']] : []), ['date', 'fecha', 'l'], ['messages', 'msgs', 'r'],
       ['cache_read', 'releídos', 'r'], ['input', 'nuevos', 'r'], ['cache_write', 'escritos', 'r'], ['output', 'salida', 'r'],
       ['context', 'historial', 'r'],
     ];
@@ -321,13 +370,14 @@ function render(report) {
     const cell = (text, width, align) => (align === 'r' ? text.padStart(width) : text.padEnd(width));
     out.push(columns.map(([, title, align], i) => cell(title, widths[i], align)).join('  '));
     for (const r of table) out.push(`${columns.map(([key, , align], i) => cell(r[key], widths[i], align)).join('  ')}  ${r.mark}`.trimEnd());
-    out.push(`Total: ${format(totals.sessions)} sesiones (se enseñan ${shown.length}) · ${format(totals.messages)} mensajes · ${format(totals.cache_read)} releídos · ${format(totals.input)} nuevos · ${format(totals.cache_write)} escritos · ${format(totals.output)} salida`);
+    out.push(`Total: ${format(totals.sessions)} ${totals.sessions === 1 ? 'sesión' : 'sesiones'} (se enseñan ${shown.length}) · ${format(totals.messages)} mensajes · ${format(totals.cache_read)} releídos · ${format(totals.input)} nuevos · ${format(totals.cache_write)} escritos · ${format(totals.output)} salida`);
     out.push(totals.over
       ? `⚠ ${format(totals.over)} ${totals.over === 1 ? 'sesión pasa' : 'sesiones pasan'} del umbral: propón un chat nuevo con el estado guardado antes de seguir.`
       : 'Ninguna sesión pasa del umbral.');
   }
-  if (stats.corrupt) out.push(`Aviso: ${format(stats.corrupt)} ${stats.corrupt === 1 ? 'línea dañada ignorada' : 'líneas dañadas ignoradas'}.`);
-  if (stats.unreadable) out.push(`Aviso: ${format(stats.unreadable)} ${stats.unreadable === 1 ? 'fichero sin poder leer' : 'ficheros sin poder leer'}.`);
+  if (stats.corrupt) out.push(`Aviso: ${format(stats.corrupt)} ${stats.corrupt === 1 ? 'línea dañada o demasiado larga ignorada' : 'líneas dañadas o demasiado largas ignoradas'}.`);
+  const unreadable = stats.unreadable + stats.unreadable_dirs;
+  if (unreadable) out.push(`Aviso: ${format(unreadable)} ${unreadable === 1 ? 'fichero o carpeta sin poder leer' : 'ficheros o carpetas sin poder leer'}.`);
   return out.join('\n');
 }
 
@@ -351,24 +401,33 @@ async function main(args, env = process.env, write = (text) => process.stdout.wr
     process.stderr.write(`omk usage: ${e.message}\n`);
     return 2;
   }
+  const stats = { files: 0, unreadable: 0, unreadable_dirs: 0, corrupt: 0 };
   const agentsHome = env.AGENT_KIT_HOME || path.join(env.HOME || os.homedir(), '.agents');
-  const threshold = opts.threshold || savedThreshold(agentsHome);
-  const { rows, stats } = await collect(projectRoots(env, opts.dirs), since, threshold);
+  const threshold = opts.threshold || savedThreshold(agentsHome, stats);
+  const collected = await collect(projectRoots(env, opts.dirs, stats), since, threshold, stats);
+  // --session filtra antes de --top: la fila que se busca no se queda fuera del recorte.
+  const rows = opts.session ? collected.filter((r) => r.sessionId.startsWith(opts.session)) : collected;
   rows.sort((a, b) => b.cache_read - a.cache_read || b.context - a.context);
   const totals = rows.reduce((sum, r) => {
-    for (const field of ['messages', 'input', 'cache_read', 'cache_write', 'output']) sum[field] += r[field];
+    for (const field of ['messages', 'input', 'cache_read', 'cache_write', 'output']) sum[field] = add(sum[field], r[field]);
     sum.sessions++;
     if (r.over) sum.over++;
     return sum;
   }, { ...emptyTotals(), sessions: 0, over: 0 });
-  const report = { rows, totals, stats, since: opts.since ? localDate(since) : null, threshold, top: opts.top };
+  const report = { rows, totals, stats, since: opts.since ? localDate(since) : null, threshold, top: opts.top, projects: opts.projects };
   if (opts.json) {
+    const publicRow = (r) => {
+      const out = { ...r };
+      delete out.sessionId; // solo el id corto sale
+      if (!opts.projects) delete out.project;
+      return out;
+    };
     write(`${JSON.stringify({
       since: report.since,
       threshold,
       totals,
-      sessions: rows.slice(0, opts.top),
-      skipped: { corrupt_lines: stats.corrupt, unreadable_files: stats.unreadable },
+      sessions: rows.slice(0, opts.top).map(publicRow),
+      skipped: { corrupt_lines: stats.corrupt, unreadable_files: stats.unreadable, unreadable_dirs: stats.unreadable_dirs },
     }, null, 2)}\n`);
   } else {
     write(`${render(report)}\n`);

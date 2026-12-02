@@ -121,7 +121,7 @@ Mensaje de despacho (todo dentro del mensaje: el worker no ve tu checkout ni tu 
 UNIT: U2 — <título>     RUN: <run>     BASE: <sha>     PUERTO DEV: <PORT_BASE+n>
 WORKTREE: <sin Orca: ruta absoluta del worktree de la unidad (omk run worktree) y su rama wt/<run>/u2>
 ROL: Ariadna · código sensible · nivel alto — <guardarraíl de su fila en olimpo.md>
-TALLA: M · historial ≤ <máx.> · releídos ≤ <máx.> · capturas ≤ <n> · correcciones ≤ <n>     # valores de units.md §Talla y presupuesto
+PRESUPUESTO: talla M · historial ≤ <máx.> · releídos ≤ <máx.> · capturas ≤ <n> · correcciones ≤ <n>     # valores de units.md §Talla y presupuesto
 <bloque completo de la unidad, tal cual está en units.md; `read` con rutas exactas>
 Shared (no tocar salvo los de tu unidad): <lista de ORCHESTRATION.md>
 SETUP: <solo sin Orca: ruta absoluta del checkout principal + bloque de setup de ORCHESTRATION.md §3>
@@ -140,7 +140,7 @@ Antes del primer despacho del run, comprueba que los ficheros de `.worktreeinclu
 - En Orca, deja el estado visible: `orca worktree set --worktree active --comment "<ronda X: n/m unidades>" --json`.
 
 ## 7. Integrar cada ronda
-Sigue `references/integrate.md`: revisas cada diff contra su unidad (alcance comprobado con git, revisión cruzada cuando toca) y comparas el consumo real del worker con su presupuesto (`omk usage --since 1d --json`; `references/units.md` §Talla y presupuesto: aviso, no corte; si pasó del umbral, la corrección va a un worker nuevo con un resumen), mergeas en la **rama de integración** (no en la de por defecto), pasas `csr-gate` sobre el conjunto y actualizas el estado (`run.md`, `[x]` en `tasks.md`, sprint completado en el plan). Después, la siguiente ronda parte del nuevo commit.
+Sigue `references/integrate.md`: revisas cada diff contra su unidad (alcance comprobado con git, revisión cruzada cuando toca) y comparas el consumo real del worker con su presupuesto (`omk usage --session <id> --json`; `references/units.md` §Talla y presupuesto: aviso, no corte; si pasó del umbral, la corrección va a un worker nuevo con un resumen), mergeas en la **rama de integración** (no en la de por defecto), pasas `csr-gate` sobre el conjunto y actualizas el estado (`run.md`, `[x]` en `tasks.md`, sprint completado en el plan). Después, la siguiente ronda parte del nuevo commit.
 
 ## 8. Cierre — confirmación 2
 ```
