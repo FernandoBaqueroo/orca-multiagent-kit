@@ -108,7 +108,7 @@ La pestaña *Consumo* es la cara de `omk budget` ([`MANUAL.md`](MANUAL.md#consum
 | Campo del panel | Opción de `omk budget set` | Valores que admite el panel | Dónde lo escribe `omk` |
 |---|---|---|---|
 | Modelo por defecto | `--model` | `opus`, `sonnet`, `haiku` (nunca `[1m]`) | `model` de `~/.claude/settings.json` |
-| Esfuerzo | `--effort` | `low`, `medium`, `high`, `xhigh` | `effortLevel` de `~/.claude/settings.json` |
+| Esfuerzo | `--effort` | `low`, `medium`, `high`, `xhigh` | `effortLevel` de `~/.claude/settings.json` (con un modelo completo, `modelSettings.<id>.effortLevel`; `omk` lo decide y lo dice) |
 | Workers a la vez | `--max-workers` | entero de 1 a 16 | `ORCHESTRATION.md` del proyecto (recomendado 2) |
 | Capturas por revisión | `--max-shots` | entero de 1 a 100 | `ORCHESTRATION.md` del proyecto (recomendado 10; solo las pantallas que cambian) |
 | Aviso de conversación larga (tokens) | `--threshold` | entero de 10000 a 2000000 | `~/.agents/budget.json` (recomendado 150000) |
