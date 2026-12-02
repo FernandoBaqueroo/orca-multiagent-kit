@@ -42,6 +42,11 @@ said()   { grep -qF -- "$1" "$OUT"; }
 json()   { node -p "const d = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); String(d[process.argv[2]])" "$(wpath "$1")" "$2"; }
 line()   { grep -qxF -- "$1" "$F"; }
 nbackups() { ls "$H/.agents/backups" 2>/dev/null | wc -l | tr -d ' '; }
+nested()  { node -p "const d = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); String(process.argv[2].split('.').reduce((o, k) => (o == null ? o : o[k]), d))" "$(wpath "$1")" "$2"; }
+# La propuesta de setup/install/update, con terminal simulado: $1 = s|n (respuesta) y $2 = yes|no (--yes).
+propose() {
+  (cd "$P" && node -e 'const b = require(process.env.BUDGET_JS); b.propose({ agentsHome: process.env.AGENT_KIT_HOME, project: process.cwd(), yes: process.argv[2] === "yes", interactive: true, ask: async (q) => { console.log("PREGUNTA " + q.trim()); return process.argv[1] === "s"; } }).then((ok) => process.exit(ok ? 0 : 1));' "$1" "$2") </dev/null >"$OUT" 2>&1
+}
 fixtures() {
   printf '{\n  "model": "opus[1m]",\n  "effortLevel": "high",\n  "theme": "dark"\n}\n' > "$G"
   printf '{"model":"opus[1m]","hooks":{"X":[]}}' > "$P1"
@@ -87,7 +92,8 @@ for bad_args in "--model opus[1m]" "--model gpt" "--model" "--effort max" "--eff
 done
 check "el código de salida de un valor no válido es 2"      '(cd "$P" && node "$ROOT/bin/omk.js" budget set --effort max --yes) </dev/null >/dev/null 2>&1 || [ "$?" = 2 ]'
 printf '{ no es json' > "$G"
-check "un settings.json que no es JSON no se toca"         'budget set --model haiku --yes; grep -qx "{ no es json" "$G" && said "no es JSON válido"'
+check "un settings.json que no es JSON no se toca ni dice «ya está así»" '! budget set --model haiku --yes; grep -qx "{ no es json" "$G" && said "no es JSON válido" && said "No he cambiado nada" && ! said "ya está así"'
+check "recomendado con un settings.json no válido tampoco dice «ya está así»" '! budget recomendado --yes; said "no es JSON válido" && ! said "ya está así"'
 
 echo "== perfiles de Orca"
 fixtures
@@ -118,8 +124,15 @@ fixtures
 OMK="node $ROOT/bin/omk.js"
 check "omk install (sin terminal) solo avisa"               '(cd "$P" && $OMK install --agents claude --no-plugin) </dev/null >"$OUT" 2>&1 && said "se salen de lo recomendado" && said "omk budget recomendado" && [ "$(json "$G" model)" = "opus[1m]" ] && [ ! -e "$BJ" ]'
 check "avisa de los perfiles con «[1m]» sin tocarlos"       'said "perfil de Orca lleva" && [ "$(json "$P1" model)" = "opus[1m]" ]'
-check "install --yes aplica lo recomendado (global, sin perfiles)" '(cd "$P" && $OMK install --agents claude --no-plugin --yes) </dev/null >"$OUT" 2>&1 && [ "$(json "$G" model)" = opus ] && [ "$(json "$BJ" threshold)" = 150000 ] && [ "$(json "$P1" model)" = "opus[1m]" ]'
-check "install --yes conserva las claves y los hooks"       '[ "$(json "$G" theme)" = dark ] && grep -q "Orca Multiagent Kit" "$G"'
+check "install --yes NO toca el consumo: solo avisa"         '(cd "$P" && $OMK install --agents claude --no-plugin --yes) </dev/null >"$OUT" 2>&1 && said "--yes aprueba el plugin, no el consumo" && said "omk budget recomendado" && [ "$(json "$G" model)" = "opus[1m]" ] && [ ! -e "$BJ" ] && [ "$(json "$P1" model)" = "opus[1m]" ]'
+check "setup --yes tampoco lo toca"                         '(cd "$P" && $OMK setup --yes --no-plugin --no-path --agents claude) </dev/null >"$OUT" 2>&1 && said "no cambio nada" && [ "$(json "$G" model)" = "opus[1m]" ] && [ ! -e "$BJ" ]'
+check "el comando explícito sí lo aplica sin terminal"      'budget recomendado --yes && [ "$(json "$G" model)" = opus ] && [ "$(json "$BJ" threshold)" = 150000 ] && [ "$(json "$P1" model)" = "opus[1m]" ]'
+check "conserva las claves y los hooks de install"          '[ "$(json "$G" theme)" = dark ] && grep -q "Orca Multiagent Kit" "$G"'
+fixtures
+check "la propuesta con terminal y «no» no cambia nada"     'propose n no; grep -q "PREGUNTA" "$OUT" && line "- Máximo de workers simultáneos: 3" && [ "$(json "$G" model)" = "opus[1m]" ]'
+check "con terminal y «sí» la aplica (con copia)"           'propose s no && line "- Máximo de workers simultáneos: 2" && [ "$(json "$G" model)" = opus ] && [ "$(json "$BJ" threshold)" = 150000 ] && [ "$(nbackups)" = 1 ] && [ "$(json "$P1" model)" = "opus[1m]" ]'
+fixtures
+check "con terminal y --yes no pregunta ni aplica"          'propose s yes; ! grep -q "PREGUNTA" "$OUT" && said "--yes aprueba el plugin, no el consumo" && line "- Máximo de workers simultáneos: 3" && [ "$(json "$G" model)" = "opus[1m]" ] && [ ! -e "$BJ" ]'
 check "install --dry-run no escribe"                        'rm -f "$BJ" && (cd "$P" && $OMK install --agents claude --no-plugin --dry-run) </dev/null >"$OUT" 2>&1 && [ ! -e "$BJ" ]'
 
 echo "== omk update: un valor fijado solo cambia si lo aceptas"
@@ -128,8 +141,9 @@ rm -rf "$H/.agents"
 upd() { (cd "$P" && $OMK update --offline --agents claude --no-plugin "$@") </dev/null >"$OUT" 2>&1; }
 check "update (sin terminal) no cambia el 3 y lo propone"   'upd && line "- Máximo de workers simultáneos: 3" && said "ORCHESTRATION.md" && said "se salen de lo recomendado"'
 check "añade la línea nueva de capturas con el valor de la plantilla" 'line "- Capturas por revisión visual: 10        <!-- solo las pantallas que cambian; sin número = sin tope -->"'
-check "update --yes lo baja a 2"                            'upd --yes && line "- Máximo de workers simultáneos: 2"'
-check "y con el 2 ya puesto no propone nada de workers"     '! upd || true; ! said "workers simultáneos"'
+check "update --yes tampoco lo cambia: solo avisa"           'upd --yes && line "- Máximo de workers simultáneos: 3" && said "--yes aprueba el plugin, no el consumo"'
+check "el comando explícito lo baja a 2"                    'budget recomendado --yes && line "- Máximo de workers simultáneos: 2"'
+check "y con el 2 ya puesto no propone nada de workers"     'upd; ! said "workers simultáneos"'
 
 echo "== omk verify: avisos que no son fallos"
 fixtures
@@ -148,6 +162,67 @@ check "un fallo real sigue dando error aunque haya avisos"  'rm -f "$H/.agents/m
 (cd "$P" && $OMK install --agents claude --no-plugin) </dev/null >/dev/null 2>&1
 budget recomendado --yes --profiles
 check "con todo recomendado, verify no avisa"               'verify && said "Todo correcto" && ! said "aviso"'
+
+echo "== verify avisa de ficheros de configuración corruptos"
+printf '{ roto' > "$G"
+printf '[1,2]' > "$P2"
+printf 'no es json' > "$BJ"
+check "avisa de settings.json, perfil y budget.json ilegibles y sale con 0" 'verify && said "no es JSON válido" && said "perfil de Orca bbbbbbbb: settings.json no es un objeto JSON" && said "budget.json: no es JSON válido" && said "no puedo comprobar" && said "Todo correcto"'
+printf '{"model":"sonnet"}' > "$P2"
+
+echo "== un modelo que era solo «[1m]»"
+fixtures
+printf '{"model":"[1m]","theme":"dark"}' > "$G"
+check "no escribe model vacío: omite el cambio y lo dice"  'budget recomendado --yes; [ "$(json "$G" model)" = "[1m]" ] && said "no deja alias"'
+check "el resto de la configuración sigue"                  '[ "$(json "$G" theme)" = dark ] && line "- Máximo de workers simultáneos: 2"'
+
+echo "== escritura: reintento, limpieza, enlaces y modo"
+WD="$W/ñandú"; mkdir -p "$WD"
+printf '{"a":1}' > "$WD/settings.json"
+WDW="$(wpath "$WD")"; export WDW
+rename_flaky() { # $1 = nº de fallos antes de acertar (99 = siempre) · $2 = código
+  node -e 'const fs = require("fs"); const b = require(process.env.BUDGET_JS); let fails = Number(process.argv[1]); const real = fs.renameSync;
+    fs.renameSync = (a, c) => { if (fails-- > 0) { const e = new Error("rename: " + process.argv[2]); e.code = process.argv[2]; throw e; } return real(a, c); };
+    try { b.writeAtomic(process.env.WDW + require("path").sep + "settings.json", "{\"a\":2}\n"); console.log("ESCRITO"); } catch (e) { console.log("FALLO " + e.code); process.exit(3); }' "$1" "$2" </dev/null >"$OUT" 2>&1
+}
+check "un EPERM pasajero en el rename se reintenta"         'rename_flaky 2 EPERM && said ESCRITO && [ "$(json "$WD/settings.json" a)" = 2 ]'
+check "un EBUSY pasajero también"                           'rename_flaky 1 EBUSY && said ESCRITO'
+check "un fallo que no se va falla y no deja el .tmp (ruta no ASCII)" '! rename_flaky 99 EBUSY && said "FALLO EBUSY" && [ "$(find "$WD" -name "*.omk-*" | wc -l | tr -d " ")" = 0 ] && [ "$(json "$WD/settings.json" a)" = 2 ]'
+check "un error que no es de bloqueo no se reintenta"       '! rename_flaky 1 ENOSPC && said "FALLO ENOSPC"'
+fixtures
+printf '{"model":"opus[1m]"}' > "$W/real.json"
+rm -f "$G"
+if node -e 'require("fs").symlinkSync(process.argv[1], process.argv[2])' "$(wpath "$W/real.json")" "$(wpath "$G")" 2>/dev/null; then
+  check "un settings.json que es un enlace no se reescribe"  '! budget set --model sonnet --yes && said "no es un fichero normal" && [ "$(json "$W/real.json" model)" = "opus[1m]" ] && [ "$(nbackups)" = 0 ]'
+  rm -f "$G"
+else
+  ok "un settings.json que es un enlace no se reescribe (SKIPPED: este sistema no deja crear enlaces)"
+fi
+fixtures
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) ok "conserva el modo del fichero (SKIPPED: Windows no tiene modos POSIX)" ;;
+  *) chmod 600 "$G"
+     check "conserva el modo del fichero"                   'budget set --model sonnet --yes && [ "$(node -p "(require(\"fs\").statSync(process.argv[1]).mode & 0o777).toString(8)" "$G")" = 600 ]' ;;
+esac
+
+echo "== el umbral: «threshold» y «umbral»"
+fixtures
+mkdir -p "$H/.agents"
+printf '{"umbral":200000,"nota":"mía"}' > "$BJ"
+check "lee «umbral» como valor del usuario (no lo da por ausente)" 'budget && said "200000" && ! said "sin definir"'
+check "la propuesta no lo cuenta como ausente"              'propose s no; ! said "umbral de conversación" && [ "$(json "$BJ" umbral)" = 200000 ]'
+check "set --threshold escribe en la clave que ya había"    'budget set --threshold 120000 --yes && [ "$(json "$BJ" umbral)" = 120000 ] && [ "$(json "$BJ" threshold)" = undefined ] && [ "$(json "$BJ" nota)" = "mía" ]'
+printf '{"threshold":90000,"umbral":200000}' > "$BJ"
+check "si están las dos, manda «threshold» (como omk usage)" 'budget && said "90000"'
+rm -f "$BJ"
+
+echo "== --effort: modelSettings solo con ID completo; si no, aviso claro"
+fixtures
+check "con un alias avisa de que los modelos nuevos lo ignoran" 'budget set --effort low --yes && [ "$(json "$G" effortLevel)" = low ] && said "modelSettings" && said "Claude Code ≥ 2.1.251" && said "/effort"'
+printf '{"model":"claude-sonnet-5","modelSettings":{"claude-opus-5":{"effortLevel":"low"}},"theme":"dark"}' > "$G"
+check "con un ID completo lo escribe también en modelSettings" 'budget set --effort xhigh --yes && [ "$(nested "$G" modelSettings.claude-sonnet-5.effortLevel)" = xhigh ] && [ "$(json "$G" effortLevel)" = xhigh ] && ! said "/effort"'
+check "conserva lo que ya había en modelSettings"           '[ "$(nested "$G" modelSettings.claude-opus-5.effortLevel)" = low ] && [ "$(json "$G" theme)" = dark ]'
+check "repetir no cambia nada"                              'budget set --effort xhigh --yes && said "Sin cambios"'
 
 echo
 echo "== $PASS ok, $FAIL fallos"

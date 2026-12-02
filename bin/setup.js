@@ -254,7 +254,7 @@ async function setup({ kit, args, installer, standalone, agentsHome }) {
   const code = await installer(opts.rest);
   if (code !== 0) return code;
   if (!applyHooks({ kit, agentsHome, dryRun: opts.dryRun, skip: opts.noHooks, omkBinary: standalone ? installedOmk() : null })) return 1;
-  // Propone (nunca impone) los valores de consumo recomendados: con tu «sí», o con --yes.
+  // Propone (nunca impone) los valores de consumo recomendados, con tu «sí» en una terminal; --yes no los aplica.
   if (!(await require('./budget').propose({ agentsHome, yes: opts.yes, dryRun: opts.dryRun }))) return 1;
   if (standalone && opts.dryRun) {
     heading('omk en el PATH');
