@@ -22,7 +22,7 @@ Lo que no se puede deducir de la imagen (datos reales, endpoints) → `ASSUMPTIO
 - "En 390px de ancho la tarjeta ocupa el ancho completo con 16px de margen"
 - "Estado vacío muestra el texto «Aún no tienes recargas» y el botón primario"
 No: "se parece al diseño".
-`verify` incluye, si existe navegador del agente o Orca: abrir la ruta en dev y capturar pantalla en móvil y escritorio. Si no se puede ejecutar: `SKIPPED (sin navegador)`.
+`verify` incluye, si existe navegador del agente o Orca: abrir la ruta en dev y capturar pantalla en móvil y escritorio, **solo de las pantallas que cambia la unidad**, hasta el tope de su talla y de «Capturas por revisión visual» de `ORCHESTRATION.md` (10 por defecto; `units.md` §Talla y presupuesto). Cada captura se relee en cada turno: no captures lo que no cambia. Si no se puede ejecutar: `SKIPPED (sin navegador)`.
 
 ## Si existe la skill `impeccable`
 Úsala para la parte de diseño: `impeccable shape` para planificar la UI antes de dividir, y su `PRODUCT.md`/`DESIGN.md` como fuente de tokens y criterios. Las unidades de UI llevan en `notes`: «aplica impeccable (craft-floor) al implementar». MAW decide el reparto; impeccable decide el diseño.

@@ -26,6 +26,7 @@ Objetivo: <1–2 líneas> · Creado: AAAA-MM-DD · Estado: en curso
 - Depende de: Sprint 0
 - Paralelo: sí (con Sprint 2)      <!-- sí solo si sus Archivos no se cortan con los del otro -->
 - Agente sugerido: claude | antigravity | cualquiera
+- Talla: S | M | L                 <!-- según ficheros, pantallas y pruebas; de ella salen nivel, esfuerzo, correcciones, capturas y tokens -->
 - Criterios de aceptación:
   - ...
 - Verificación:
@@ -44,6 +45,6 @@ Disparador: "comienza el Sprint N de planes/<feature>.md".
 Disparador: el usuario elige paralelo, o "lanza los sprints N y M". Vuelve a `SKILL.md` §2 con el adaptador `plan-file`. La aprobación pasa del código propuesto al plan de rondas y al merge final. El plan lo actualiza solo el coordinador.
 
 ## Reglas
-- Un sprint que toca >10 ficheros o varias capas sin contrato entre ellas: divídelo.
+- Un sprint mayor que talla L (>15 ficheros, >4 pantallas o varias capas sin contrato entre ellas): divídelo. Cada sprint lleva su talla S, M o L (`units.md` §Talla y presupuesto).
 - `Paralelo: sí` es una promesa: compruébala con los `Archivos` reales antes de escribirla.
 - El plan es documentación viva: si un sprint cambia de alcance al implementarse, actualiza su sección (coordinador) y anótalo.

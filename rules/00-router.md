@@ -15,6 +15,7 @@ Carga progresiva: el núcleo (`~/.agents/AGENTS.md`) está siempre en contexto; 
 | `70-performance.md` | Queja de lentitud, bucles calientes, consultas, bundle, memoria | ~1.000 tok |
 | `75-reliability.md` | Errores, reintentos, timeouts, logging, métricas, migraciones | ~900 tok |
 | `80-supply-chain.md` | Añadir/actualizar dependencia, tocar CI/CD, publicar artefacto | ~900 tok |
+| `85-consumo.md` | Medir tokens (`omk usage`), conversación larga que pasa del umbral, avisar al owner y proponer chat nuevo | ~500 tok |
 | `90-docs-comments.md` | README, ADR, comentarios, changelog, API docs | ~700 tok |
 | `95-multi-agent.md` | Repartir trabajo entre varios agentes, worktrees, Orca | ~1.200 tok |
 | `lang/<x>.md` | Se edita un fichero de ese lenguaje | 400-900 tok c/u |
