@@ -21,7 +21,7 @@ touch -t 202611300100 "$CFG/projects/-sint-beta/dddddddd-4444-4444-8444-44444444
   "$CFG/projects/-sint-falpha/ffffffff-6666-4666-8666-666666666666/subagents/agent-x.jsonl"
 export NO_COLOR=1 CLAUDE_CONFIG_DIR="$CFG" AGENT_KIT_HOME="$W/agents" APPDATA="$W/appdata"
 tree_hash() { (cd "$CFG" && find projects -type f | LC_ALL=C sort | while IFS= read -r f; do cksum < "$f"; done | cksum); }
-BEFORE="$(tree_hash)"
+BEFORE="$(tree_hash)"; export BEFORE  # lo leen los check (eval), que ShellCheck no ve
 
 usage() { node "$ROOT/bin/omk.js" usage "$@" </dev/null >"$OUT" 2>&1; }
 said()  { grep -qF -- "$1" "$OUT"; }
