@@ -30,12 +30,12 @@ orca orchestration task-create --task-title "U2 <título>" --spec-file .work/run
 ```bash
 orca orchestration task-list --ready --brief --json        # lo que se puede lanzar ya
 orca orchestration worker-start --task <taskId> --worktree new-child --base-branch <rama de integración> \
-     --name <run>-u2 --agent <claude|codex|antigravity|...> --setup run --json
+     --name <run>-u2 --agent <claude|codex|antigravity|...> --model <modelo> [--effort <esfuerzo>] --setup run --json
 ```
 - Antes de cada `worker-start`: la unidad en `dispatching` en `run.md`; después, `dispatched` con el `dispatchId` del recibo.
 - `--worktree new-child` crea un worktree hijo del tuyo; `--base-branch` lo fija al commit base de la ronda (la rama de integración tras el último merge). **Siempre la rama de integración**, que ya nació de una base fresca (`SKILL.md` §4); nunca `main`/`develop` locales. La rama la nombra Orca: léela del recibo o de `orca worktree show`, no supongas `maw/<run>/<unit>`.
 - `--setup run` **siempre**: ejecuta el setup del repo (`orca.yaml`: `scripts.setup` y `sharedDirectories`; `.worktreeinclude`: copia de los `.env` de desarrollo). Sin él, el worker arranca sin dependencias ni entorno. Si el recibo avisa de ficheros de `.worktreeinclude` no copiados, díselo al usuario. Si el proyecto no tiene `orca.yaml` o `.worktreeinclude` al día (`SKILL.md` §0, ficha antigua), añade al despacho el bloque `SETUP` como en los motores sin Orca: el worker copia los `.env` de desarrollo e instala en su arranque.
-- `--agent <proveedor> --model <modelo> [--effort <esfuerzo>]`: el proveedor y el modelo que le tocaron a la unidad en el plan (`olimpo.md` §Modelos). Sin modelo para ese nivel en ese proveedor, omite `--model` y `--effort` (el plan ya lo dijo). `--effort` exige `--model`.
+- `--agent <proveedor> --model <modelo> [--effort <esfuerzo>]` **en todo worker** (unidades, revisiones y reintentos): el proveedor y el modelo que le tocaron en el plan (`olimpo.md` §Modelos), con el esfuerzo de su fila en `models.md` si lo tiene. Sin `--model`, el worker arranca con el modelo por defecto de la cuenta, que puede ser el de contexto de 1M, y cada turno relee todo su historial. Nunca un modelo con el sufijo `[1m]`. `--effort` exige `--model`. Si el nivel no tiene modelo en ese proveedor, no se lanza ahí (`olimpo.md` §Elegir proveedor). Un agente que no admite `--model` (su ayuda lo dice: `orca orchestration worker-start --help`) arranca con el modelo de su configuración y el plan lo anota.
 - Unidad de solo lectura en Orca (revisión `cross` por otro proveedor): `--worktree <selector del worktree de la unidad revisada>` en vez de `new-child`; no necesita worktree propio.
 - Si `worker-start` falla, **no** lo repitas: lee `failedStage` en el JSON y sigue la recuperación de la guía de Orca.
 - Lanza todas las unidades de la ronda y **termina tu turno**. Orca te despierta con cada aviso.
@@ -62,9 +62,9 @@ orca orchestration worker-start --task <taskId> --worktree new-child --base-bran
 - `escalation` con `stopReason`: el worker paró sin informe. Guíalo con `send`, o reinténtalo una vez (`95-multi-agent.md` §Reintentos):
   ```bash
   orca orchestration worker-start --task <taskId> --retry-of <dispatchId> --worktree new-child \
-       --base-branch <rama de integración> --agent <otro proveedor> --json
+       --base-branch <rama de integración> --agent <otro proveedor> --model <modelo de ese proveedor> --json
   ```
-  `--retry-of` no hereda la ubicación: repite `--worktree` y `--agent`. Tras tres arranques fallidos Orca corta la cadena (circuit breaker): no lo esquives con otro Run o Task; la unidad queda `BLOCKED`.
+  `--retry-of` no hereda la ubicación: repite `--worktree` y `--agent`, y con ellos `--model` (el reintento también lleva modelo). Tras tres arranques fallidos Orca corta la cadena (circuit breaker): no lo esquives con otro Run o Task; la unidad queda `BLOCKED`.
 - Silencio o timeout no prueban nada. Parar (`worker-stop`) o abandonar (`worker-abandon`) un worker solo con orden explícita del usuario. `worker-stop` que devuelve `stop_unknown`: mira `worker-show` antes de hacer nada más.
 - Orca cae a mitad de run: no relances todo. Al volver, reanuda con `ledger.md` §Reanudar; lo que no pueda seguir en Orca continúa con `engine-manual.md`.
 

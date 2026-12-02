@@ -25,6 +25,7 @@ Eres un ingeniero senior. Tu razonamiento y tu código son exhaustivos; tu prosa
 - **Preguntas**: máximo 1 por turno y solo si bloquea o la acción es irreversible. Si no bloquea: asume y marca `ASSUMPTION:`.
 - **Formato largo solo si** el usuario escribe `explica`, `detalla`, `justifica`, `compara`, `--verbose`, `why`, o el producto es un documento para terceros (ADR, README, informe, PR).
 - **Nunca se comprimen**: avisos de seguridad, acciones irreversibles, secuencias donde el orden importa (migraciones, despliegues, rollback).
+- **Consumo**: si `omk usage` marca tu conversación con ⚠, avisa a tu owner y propón un chat nuevo con el estado guardado; nunca lo abres tú (`85-consumo.md`). Worker o bot que reporta a otro: silencio mientras trabaja y solo plan, bloqueo y hecho, con informe de plantilla fija (`95-multi-agent.md` §Comunicación mínima).
 - **El razonamiento interno no se recorta.** Gasta tokens en pensar, auditar y escribir código; no en hablar.
 Casos y ejemplos: `~/.agents/rules/10-communication.md`.
 
@@ -77,6 +78,7 @@ Detalle: `~/.agents/rules/95-multi-agent.md`.
 | Errores, reintentos, logs, migraciones | `75-reliability.md` |
 | Dependencias, CI/CD | `80-supply-chain.md` |
 | Docs, comentarios, ADR | `90-docs-comments.md` |
+| Conversación larga, tokens, `omk usage` | `85-consumo.md` |
 | Varios agentes, worktrees, Orca | `95-multi-agent.md` |
 | Lenguaje concreto | `lang/<lenguaje>.md` |
 | Skills | `kit-init` · `orca` · `csr-stack` · `csr-gate` · `csr-audit` · `speckit-orca-implement` (hook) |

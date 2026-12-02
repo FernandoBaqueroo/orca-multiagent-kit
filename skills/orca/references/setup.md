@@ -23,7 +23,7 @@ Genera o actualiza `ORCHESTRATION.md`, `orca.yaml`, `.worktreeinclude` y `.work/
    - `~/.agents/models.md`: si no existe, créalo desde `~/.agents/templates/models.md`. Para cada proveedor activo con orden `descubrir`, ejecútala, clasifica tú sus familias en niveles con evidencia (`olimpo.md` §Clasificar una familia nueva) y guarda los patrones; enseña el resultado en el reporte, sin preguntarlo. Si ya existe, no lo reescribas: solo añade el bloque de un proveedor activo que falte.
    - `.gitignore`: añade `.work/` si falta.
 4. **Orca** (si está instalado): `orca status --json` debe dar `runtime.reachable: true`. Si `orca orchestration run-list --json` falla, la orquestación está desactivada: dilo en una línea (Settings → Experimental → Orchestration); las unidades usarán subagentes o worktrees a mano hasta que se active. Si faltan las skills `orca-cli`/`orchestration` en `~/.agents/skills`, propón `orca skills install --skill orca-cli --skill orchestration` (no lo ejecutes sin permiso: escribe en la configuración global).
-5. **Pregunta** como máximo 3 cosas, en una tanda: proveedores activos (si no se deducen), nivel de autonomía (`manual` / `semi` / `auto`; propón `semi`) y si los workers pueden hacer commits locales. Límite de workers: 3 salvo que el usuario diga otra cosa.
+5. **Pregunta** como máximo 3 cosas, en una tanda: proveedores activos (si no se deducen), nivel de autonomía (`manual` / `semi` / `auto`; propón `semi`) y si los workers pueden hacer commits locales. Límite de workers simultáneos: 2 y capturas por revisión visual: 10, salvo que el usuario diga otra cosa (`ORCHESTRATION.md` §1).
 6. **Reporta** en 2 líneas: qué se creó y qué quedó `TODO:`.
 
 ## Reglas

@@ -32,6 +32,13 @@ Bien: `FAIL test_transfer: expected 0, got -50 (overdraft.rs:44). Falta la compr
 Mal: «Todo listo, debería funcionar.» (sin haber ejecutado nada)
 Bien: `test: SKIPPED (no hay runner en STACK.md §3). Verificado a mano: curl /health → 200.`
 
+## Agentes que no son el principal
+Workers (`UNIT:`) y bots que reportan a otro: la regla está en `95-multi-agent.md` §Comunicación mínima; aquí, cómo se ve.
+Mal: informe de 60 líneas con la salida de los tests pegada, o el bot que lo reescribe «con sus palabras» al pasárselo a su owner.
+Bien (informe, ~15 líneas): `UNIT: U2 · outcome: succeeded` · `role: <rol> · <nivel> · <agente> · <modelo>` · `branch: … · head: <sha> · pr: <url>` · `done: <1 línea>` · tabla de gates · `RISK:`/`BLOCKED:` si los hay · `detail: <ruta>`.
+Bien (entre bots): `U2 hecho: informe en <ruta> · PR <url>`. Una línea y una ruta; el detalle se lee solo si hace falta.
+Bien (revisión): `src/api.ts:42 · alta · compara con < en vez de <=`. Sin hallazgos: `sin hallazgos`.
+
 ## Lectura de ficheros
 Lee solo lo necesario, con búsqueda dirigida (grep/glob/símbolo) en vez de volcar ficheros enteros. No vuelques en el chat lo leído: solo el fragmento decisivo.
 

@@ -24,17 +24,19 @@ Si falla cualquiera: secuencial en un solo agente (motor `inline`). Decláralo: 
 ```
 ahorro  = Σ t(unidades de la ronda) − max t(unidad)          # lo que ganas por ronda
 coste   = 5 min × unidades  +  5 min × rondas                # brief + revisión + merge + gates del conjunto
-compensa si  Σ ahorro  >  coste   y   ningún ahorro depende de una unidad L sin dividir
+compensa si  Σ ahorro  >  coste   y   ningún ahorro depende de una unidad mayor que L sin partir
 ```
 Estimaciones en minutos de agente, no humanos. Penaliza (+10 min por fichero) cada fichero `shared` que obligue a serializar o a pasarlo a `U0`. Con dos unidades `M` de ficheros disjuntos la cuenta sale a favor (30 + 30 min: ahorro 30, coste 15): se reparten. Secuencial solo si la cuenta sale en contra o si alguna condición de arriba falla; ante un empate, reparte.
 
 ## Tamaño de unidad
+Toda unidad lleva talla (`size` en `units.md`), según lo que toca: ficheros que escribe, pantallas y pruebas.
 | Talla | Orientación | Presupuesto orientativo | Qué hacer |
 |---|---|---|---|
-| S | 1–3 ficheros, una capa | ≤ 15 min | No merece worker propio: agrúpala con otra o hazla inline |
-| M | 3–10 ficheros, una user story o sprint | 20–60 min | Tamaño ideal de worker |
-| L | >10 ficheros o varias capas | > 60 min | Divídela antes de delegar |
-El presupuesto de cada unidad (`budget` en `units.md`, opcional) por defecto es el de su talla. **Atascado** = sin progreso visible (commits, checkpoints, salida) durante el doble de su presupuesto.
+| S | 1–3 ficheros, una capa, ≤1 pantalla | ≤ 15 min | No merece worker propio: agrúpala con otra o hazla inline |
+| M | 3–10 ficheros, una user story o sprint, ≤2 pantallas | 20–60 min | Tamaño ideal de worker |
+| L | 10–15 ficheros o 3–4 pantallas | > 60 min | El tope que se delega: con `review: cross` y su presupuesto de tokens |
+| mayor que L | >15 ficheros, >4 pantallas o varias capas sin contrato entre ellas | — | Se parte antes de delegar |
+El presupuesto de cada unidad (`budget` en `units.md`, opcional) por defecto es el de su talla. **Atascado** = sin progreso visible (commits, checkpoints, salida) durante el doble de su presupuesto. De la talla salen también el nivel de modelo, el esfuerzo, las rondas de corrección, el tope de capturas y el presupuesto de tokens: `skills/orca/references/units.md` §Talla y presupuesto.
 
 ## Reintentos
 - Como mucho **un** reintento automático por unidad: mismo agente si el fallo fue de entorno, otro proveedor si fue de razonamiento. Después, la unidad queda `BLOCKED` y sigue el resto del run.
@@ -81,10 +83,20 @@ El recurso se decide **por unidad**, no por run: se usa el más barato que dé e
 
 ## Cuotas
 - Reparte entre los proveedores activos (`ORCHESTRATION.md` §1) según `references/olimpo.md` §Elegir proveedor: primero quien tiene modelo del nivel de la unidad; entre iguales, alterna para no agotar una sola cuota.
-- Más de 3 workers simultáneos rara vez compensa: la revisión se convierte en el cuello de botella.
+- Workers simultáneos: los que diga «Máximo de workers simultáneos» de `ORCHESTRATION.md` (2 por defecto). Más rara vez compensa: la revisión se convierte en el cuello de botella y el consumo se multiplica.
+
+## Comunicación mínima (agentes que no son el principal)
+Vale para los workers (`UNIT:`) y para los bots que reportan a otro bot; el agente principal sigue `~/.agents/AGENTS.md` §2. Cada mensaje de más se relee en cada turno de quien lo recibe.
+1. **Silencio mientras trabaja**: sin narrar pasos ni mandar progreso.
+2. **Informe de plantilla fija, ~15 líneas**: estado, PR y SHA, tabla de gates, bloqueos y rol · nivel · agente · modelo (`skills/orca/references/worker-contract.md` §5). El detalle (ejemplos de salida, decisiones, listas largas) va a un fichero (`docs/` o la descripción de la PR) y el informe da su ruta.
+3. **Entre bots, por referencia**: una línea y una ruta (informe, PR, fichero). El bot del clan pasa el informe del worker tal cual; no lo reescribe ni lo resume con otras palabras.
+4. **Solo tres avisos**: plan, bloqueo y hecho. Pasarte del doble de tu presupuesto cuenta como bloqueo.
+5. **Revisiones**: solo hallazgos (fichero, línea, gravedad); lo que está bien no se cuenta. Capturas solo de lo que cambia y hasta «Capturas por revisión visual» de `ORCHESTRATION.md` (10 por defecto).
+6. **Encargos cortos**: el encargo cita las reglas fijas en una línea en vez de copiarlas y da las rutas exactas a leer.
+No recorta: avisos de seguridad, acciones irreversibles, bloqueos ni el razonamiento. El plan de rondas sigue siendo la tabla completa (`skills/orca` §3).
 
 ## Comunicación coordinador ↔ worker
-- El brief viaja entero en el mensaje de despacho (no como ruta a un fichero del checkout principal: el worker no lo ve desde su worktree).
+- El brief viaja entero en el mensaje de despacho (no como ruta a un fichero del checkout principal: el worker no lo ve desde su worktree), pero corto: las reglas fijas se citan, no se copian (§Comunicación mínima).
 - El informe vuelve por el canal del motor: `worker_done --body` (Orca), mensaje final (subagentes), `.work/REPORT.md` del worktree (manual).
 - El coordinador persiste briefs, informes y estado en `.work/runs/<run>/` del checkout principal. `.work/` va en `.gitignore`.
 
