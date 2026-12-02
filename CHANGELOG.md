@@ -5,6 +5,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Corregido
+- **`omk <comando> --help` (o `-h`) enseña la ayuda del comando y sale con 0 sin hacer nada más**, esté donde esté la opción. Hasta ahora `update`, `setup`, `install`, `init <ruta>`, `plugin install` y `gate on|off` la ignoraban y se ejecutaban (descarga del kit, hooks de `~/.claude/settings.json`, plantillas del proyecto, plugin de Orca, puerta de reparto), y `verify`, `adopt`, `restore`, `plugin`, `gate`, `budget`, `backups`, `where` y `version` daban un error o su salida normal en vez de la ayuda. Pruebas en `tests/test_help.sh`, con procesos hijo y red cortados.
+
 ## [1.9.0] - 2026-12-02
 
 ### Añadido

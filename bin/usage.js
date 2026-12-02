@@ -438,4 +438,4 @@ async function main(args, env = process.env, write = (text) => process.stdout.wr
   return 0;
 }
 
-module.exports = { main, parseSince, savedThreshold, DEFAULT_THRESHOLD };
+module.exports = { main, parseSince, savedThreshold, DEFAULT_THRESHOLD, HELP };

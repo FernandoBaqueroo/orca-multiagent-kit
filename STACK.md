@@ -3,7 +3,7 @@
 > Regenerar o actualizar: skill `csr-stack` («actualiza el STACK»).
 
 ## 1. Identidad
-- **Proyecto**: orca-multiagent-kit (v1.8.2; plugin de Orca v0.8.1)
+- **Proyecto**: orca-multiagent-kit (v1.9.0; plugin de Orca v0.9.0)
 - **Qué es** (1 línea): una sola fuente de reglas y skills (CSR + MAW) para Claude Code, Antigravity, Codex, Copilot y Cursor, con orquestación multiagente; se instala con `omk` o `install.sh`.
 - **Tipo**: CLI + instalador + contenido (reglas, skills, plantillas) + plugin de Orca
 - **Estado**: producción (publicado en npm y en GitHub Releases)

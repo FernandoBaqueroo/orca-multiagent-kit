@@ -26,6 +26,7 @@ ${lime(bold('omk'))} ${dim('v' + VERSION)} — Orca Multiagent Kit
 
 ${bold('Uso')}
   omk <comando> [opciones]
+  omk <comando> --help                  La ayuda de un comando (también -h); no hace nada más
 
 ${bold('Comandos')}
   ${lime('setup')}    [--yes] [--dry-run]          Lo instala todo: reglas y skills, omk en el PATH, plugin de Orca y su panel
@@ -64,6 +65,93 @@ ${bold('Ejemplos')}
   omk update --offline          ${dim('sin descargar nada: reaplica esta versión al kit, al proyecto y al plugin')}
   omk adopt ~/.gemini/config/plugins/user-workflows/skills/impeccable
 `;
+
+// «omk <comando> --help» (o -h, en cualquier posición) enseña la ayuda del comando y sale con 0 sin hacer
+// nada más: ni escribe, ni descarga, ni lanza install.sh. Los comandos con módulo propio traen la suya.
+const HELP_FLAGS = new Set(['--help', '-h']);
+const ALIASES = { i: 'install', doctor: 'verify', '-v': 'version', '--version': 'version', '-h': 'help', '--help': 'help' };
+const INSTALL_OPTIONS = `  --agents a,b      Solo esos agentes (claude, antigravity, codex, copilot, cursor, devin)
+  --dry-run         Enseña lo que haría, sin escribir nada`;
+const COMMAND_HELP = {
+  setup: `Uso: omk setup [opciones]
+
+Lo instala todo: reglas y skills en ~/.agents, omk en el PATH, los hooks de reparto de Claude Code
+y el plugin de Orca con su panel (pregunta antes de aprobarlo).
+  --yes, -y         Aprueba el plugin sin preguntar (no los valores de consumo)
+  --no-plugin       Sin el plugin de Orca
+  --no-path         Sin dejar omk en el PATH
+  --no-hooks        Sin los hooks de reparto de Claude Code
+${INSTALL_OPTIONS}`,
+  install: `Uso: omk install [opciones]   (alias: omk i)
+
+Solo la fuente única en ~/.agents, los hooks de reparto y, si ya lo tienes, el plugin de Orca. Si sube
+de versión dentro de un proyecto del kit, lo pone al día como omk update.
+  --yes, -y         Aprueba el plugin sin preguntar (no los valores de consumo)
+  --no-project      No pone al día el proyecto de la carpeta actual
+  --no-plugin       Sin el plugin de Orca
+  --no-hooks        Sin los hooks de reparto de Claude Code
+${INSTALL_OPTIONS}`,
+  init: `Uso: omk init [ruta] [--dry-run] [--no-hooks]
+
+Prepara un proyecto (por defecto, la carpeta actual): AGENTS.md, CLAUDE.md, STACK.md, ORCHESTRATION.md
+y los hooks de reparto en .claude/settings.json.
+  --dry-run         Enseña lo que haría, sin escribir nada
+  --no-hooks        Sin los hooks de reparto de Claude Code`,
+  verify: `Uso: omk verify   (alias: omk doctor)
+
+Comprueba enlaces, imports y copias divergentes, y avisa de los valores de consumo que se salen de lo
+recomendado (un aviso no cambia el código de salida). No escribe nada.`,
+  plugin: `Uso: omk plugin [install|status|uninstall] [--yes] [--dry-run]
+
+El plugin de Orca del kit. Sin subcomando, status.
+  install           Lo instala o lo pone en la versión de este kit (pide tu aprobación)
+  status            Enseña si está instalado y su versión
+  uninstall         Lo desinstala
+  --yes, -y         Aprueba sin preguntar
+  --dry-run         Enseña lo que haría, sin instalar nada`,
+  gate: `Uso: omk gate [on|off|status]
+
+La puerta de reparto obligatoria de Claude Code (hooks/orca-gate.cjs). Sin subcomando, status (sale
+con 1 si no está instalada o está apagada).
+  on                La enciende
+  off               La apaga: Claude Code edita sin esperar al veredicto de la skill orca
+  status            Enseña si el hook está instalado y si la puerta está encendida`,
+  adopt: `Uso: omk adopt <carpeta-skill>
+
+Comparte una skill externa con todos los agentes: una sola copia en ~/.agents/skills, enlazada desde cada uno.`,
+  backups: `Uso: omk backups
+
+Lista las copias de seguridad de ~/.agents/backups (la más antigua es el estado previo a la primera
+instalación). Se deshacen con omk restore <fecha>.`,
+  restore: `Uso: omk restore <fecha>
+
+Deshace una instalación desde su copia de seguridad (la fecha, AAAAMMDD-HHMMSS, sale en omk backups).`,
+  update: `Uso: omk update [opciones]
+
+Lo actualiza todo: el kit (npm, o el ejecutable, que se descarga a sí mismo), ~/.agents, el proyecto de
+la carpeta actual, los hooks de reparto y el plugin de Orca.
+  --offline         Sin descargar nada: reaplica esta versión
+  --force           Descarga la última versión aunque ya la tengas
+  --yes, -y         Aprueba el plugin sin preguntar (no los valores de consumo)
+  --no-project      No pone al día el proyecto de la carpeta actual
+  --no-plugin       Sin el plugin de Orca
+  --no-hooks        Sin los hooks de reparto de Claude Code
+${INSTALL_OPTIONS}`,
+  where: `Uso: omk where
+
+Muestra dónde está cada cosa: el kit, ~/.agents, el núcleo, las reglas, las skills y las copias.`,
+  version: `Uso: omk version   (alias: omk -v, omk --version)
+
+Muestra la versión del kit.`,
+  help: HELP,
+};
+const MODULE_HELP = { team: './team', budget: './budget', run: './run', usage: './usage' };
+
+/** La ayuda de un comando (o de su alias), o undefined si el comando no existe. */
+function commandHelp(name) {
+  const command = ALIASES[name] || name;
+  return MODULE_HELP[command] ? require(MODULE_HELP[command]).HELP : COMMAND_HELP[command];
+}
 
 function die(msg, code = 1) {
   process.stderr.write(`omk: ${msg}\n`);
@@ -181,7 +269,10 @@ if (argv.includes(EXIT_MARKER)) {
   });
 }
 
-switch (cmd) {
+// Con --help o -h no se ejecuta el comando: solo su ayuda. Un comando que no existe sigue fallando abajo.
+const help = rest.some((a) => HELP_FLAGS.has(a)) ? commandHelp(cmd) : undefined;
+if (help !== undefined) console.log(help);
+else switch (cmd) {
   case 'setup': {
     const { isTransientCopy, installGlobal, REPO } = require('./fetch');
     // Con npx el kit corre desde una caché que npm borra cuando quiere, y el plugin de Orca necesita
