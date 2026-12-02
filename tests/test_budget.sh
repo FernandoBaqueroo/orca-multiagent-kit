@@ -223,6 +223,14 @@ printf '{"model":"claude-sonnet-5","modelSettings":{"claude-opus-5":{"effortLeve
 check "con un ID completo lo escribe también en modelSettings" 'budget set --effort xhigh --yes && [ "$(nested "$G" modelSettings.claude-sonnet-5.effortLevel)" = xhigh ] && [ "$(json "$G" effortLevel)" = xhigh ] && ! said "/effort"'
 check "conserva lo que ya había en modelSettings"           '[ "$(nested "$G" modelSettings.claude-opus-5.effortLevel)" = low ] && [ "$(json "$G" theme)" = dark ]'
 check "repetir no cambia nada"                              'budget set --effort xhigh --yes && said "Sin cambios"'
+ms_keys() { node -p "Object.keys(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).modelSettings).join()" "$(wpath "$1")"; }
+printf '{"model":"claude-opus-5-5[1m]"}' > "$G"
+check "con un ID con «[1m]» escribe en la clave canónica"     'budget set --effort high --yes && [ "$(ms_keys "$G")" = claude-opus-5-5 ] && [ "$(nested "$G" modelSettings.claude-opus-5-5.effortLevel)" = high ] && [ "$(json "$G" model)" = "claude-opus-5-5[1m]" ]'
+printf '{"model":"claude-sonnet-5-5-20261101"}' > "$G"
+check "con un ID con sufijo de fecha escribe en la clave canónica" 'budget set --effort medium --yes && [ "$(ms_keys "$G")" = claude-sonnet-5-5 ] && [ "$(nested "$G" modelSettings.claude-sonnet-5-5.effortLevel)" = medium ]'
+printf '{"model":"claude-sonnet-5-5-20261101[1m]"}' > "$G"
+check "con fecha y «[1m]» a la vez, también"                  'budget set --effort low --yes && [ "$(ms_keys "$G")" = claude-sonnet-5-5 ]'
+check "repetir con el ID sin normalizar no cambia nada"       'budget set --effort low --yes && said "Sin cambios"'
 
 echo
 echo "== $PASS ok, $FAIL fallos"
