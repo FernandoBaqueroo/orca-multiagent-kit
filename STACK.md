@@ -103,3 +103,5 @@ Desactivados para este proyecto (con motivo): `70-performance` (sin servidor ni 
 - Bloqueado por: —
 - Deuda técnica conocida: `package-lock.json` sin versionar en el checkout, generado con la versión 1.6.0 (el repo no versiona lockfile porque no hay dependencias)
 - Última actualización de esta ficha: 2026-11-16
+
+<!-- omk:plantilla 0dc194 106dd7 167303 1f6c03 1f95ae 206047 21281e 2b076b 2e55e3 348d9f 45f945 474730 4a4b01 4f5eef 59b0e0 5c59d9 5cea1b 5df716 659e28 667332 6836ac 6a4fa8 732792 870752 969a6b 9719cc a22de6 a4b6d9 a65faf af3dbc be4cb7 d66836 de59ed e0d217 f7c524 fd9cf3 fdd55e · apartados de la plantilla del kit ya ofrecidos: lo que borres no vuelve con «omk update» -->
