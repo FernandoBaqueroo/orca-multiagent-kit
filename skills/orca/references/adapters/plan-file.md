@@ -13,6 +13,7 @@ El de `plan.md` (sprints con `Archivos`, `Depende de`, `Paralelo`, `Criterios de
 | `Depende de: Sprint k` | `depends_on: [Uk]` |
 | `Paralelo: sí` | candidato a misma ronda que sus hermanos (sujeto a solapes) |
 | Criterios de aceptación | `acceptance` |
+| `Talla` (o, si falta, ficheros, pantallas y pruebas del sprint) | `size` (`units.md` §Talla y presupuesto) |
 | Sprints marcados `[completado]` | se excluyen |
 
 ## Diferencia clave con `planificar`

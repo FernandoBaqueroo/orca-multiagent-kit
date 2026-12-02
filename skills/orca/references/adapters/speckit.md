@@ -18,7 +18,7 @@ Formato de línea: `- [ ] T014 [P] [US2] Descripción con ruta/al/fichero.ts`
 | spec-kit | Unidad MAW |
 |---|---|
 | Phase 1 Setup + Phase 2 Foundational | `U0`, `round: 0`, la hace el coordinador (o un único worker si es grande) |
-| Cada `Phase n: User Story k` | Una unidad `Uk`, `size` según nº de tareas y ficheros |
+| Cada `Phase n: User Story k` | Una unidad `Uk`, `size` según ficheros, pantallas y pruebas (`units.md` §Talla y presupuesto) |
 | Phase final Polish / Cross-cutting | Última unidad, `round` = última + 1, tras integrar las stories |
 | Tareas `[P]` dentro de una story | Se quedan en la misma unidad; el worker puede paralelizarlas con sus subagentes |
 

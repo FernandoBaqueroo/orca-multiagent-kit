@@ -26,6 +26,6 @@ Un solo proveedor, sin Orca. Más barato de montar; menos visibilidad.
 Usa su mecanismo de agentes en paralelo si crea un worktree por agente. Si no lo crea, trátalo como `engine-manual.md` (tú creas los worktrees, el agente trabaja en cada uno).
 
 ## Común
-- Límite práctico: 3 subagentes simultáneos.
+- Límite: «Máximo de workers simultáneos» de `ORCHESTRATION.md` (2 por defecto); cuentan también las revisiones.
 - Los subagentes no ven tu conversación: todo el contexto va en el despacho.
 - Al terminar, la integración es igual: `integrate.md`.
