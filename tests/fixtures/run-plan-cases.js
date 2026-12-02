@@ -125,7 +125,7 @@ check('round declarado distinto del calculado: aviso, manda el calculado', () =>
 check('avisos: talla L sin review cross, rol Ariadna, talla S con otras', () => {
   const r = plan([unit('U1', { size: 'L' }), unit('U2', { role: 'Ariadna' }), unit('U3', { size: 'S' })]);
   const text = r.warnings.map((w) => w.message).join('\n');
-  assert.match(text, /U1: talla L: divídela/);
+  assert.doesNotMatch(text, /U1: talla L/); // L se puede delegar: solo lo mayor que L se divide
   assert.match(text, /U1: falta review: cross/);
   assert.match(text, /U2: falta review: cross/);
   assert.match(text, /U3: talla S en una ronda con otras/);
@@ -144,10 +144,13 @@ check('compensa: sin ronda de 2 unidades no hay paralelo', () => {
   assert.equal(r.worth.verdict, 'no');
   assert.match(r.worth.reason, /nada que paralelizar/);
 });
-check('compensa: una L en ronda con otras pide dividir la unidad L', () => {
+check('compensa: una L se puede repartir; decide la cuenta, no la talla', () => {
   const r = plan([unit('U1', { size: 'L' }), unit('U2', { size: 'M' })]);
-  assert.equal(r.worth.verdict, 'no');
-  assert.match(r.worth.reason, /divide la unidad L \(U1\)/);
+  assert.deepEqual([r.worth.saving, r.worth.cost, r.worth.verdict], [40, 15, 'sí']);
+  assert.doesNotMatch(r.worth.reason, /divide/);
+  const solo = plan([unit('U1', { size: 'L' }), unit('U2', { size: 'S', depends_on: '[U1]' })]);
+  assert.equal(solo.worth.verdict, 'no');
+  assert.match(solo.worth.reason, /nada que paralelizar/);
 });
 check('compensa: cada fichero shared declarado suma 10 min de coste', () => {
   const r = plan([unit('U1', { shared: '[package.json]' }), unit('U2', { write: '[src/b.js]' })], ['package.json']);

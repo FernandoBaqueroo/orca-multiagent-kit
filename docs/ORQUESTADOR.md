@@ -60,7 +60,7 @@ Comprobado contra `orca skills get orchestration` y el `--help` de cada subcoman
 
 **Ahora** (`rules/95-multi-agent.md`), además:
 - **Cuenta rápida**: ahorro por ronda (`Σ t − max t`) contra un coste de coordinación de 5 min por unidad y 5 min por ronda (eran 10 y 10: con ellos dos unidades medianas nunca compensaban), con penalización por cada fichero `shared` que obligue a serializar. Ante un empate, se reparte.
-- **Presupuesto por talla** (S ≤15 min, M 20–60 min, L dividir) y campo opcional `budget` en la unidad. «Atascado» se define: sin progreso durante el doble del presupuesto.
+- **Presupuesto por talla** (S ≤15 min, M 20–60 min, L delegable, mayor que L se divide) y campo opcional `budget` en la unidad. «Atascado» se define: sin progreso durante el doble del presupuesto.
 - **Reintentos**: como mucho uno automático por unidad, mismo agente si falló el entorno y otro proveedor si falló el razonamiento; después `BLOCKED`.
 - **Ficheros generados** (clientes de API, tipos de BD, lockfiles): no van en el `write` de ninguna unidad; los regenera el coordinador tras integrar.
 - La plantilla `ORCHESTRATION.md` gana tres líneas: revisión cruzada, reintentos y presupuesto.

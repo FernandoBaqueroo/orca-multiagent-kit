@@ -30,6 +30,8 @@ jobs:
         run: bash tests/test_cli.sh
       - name: Pruebas de omk team (ORCHESTRATION.md)
         run: bash tests/test_team.sh
+      - name: Pruebas de omk budget (consumo, perfiles de Orca y verify)
+        run: bash tests/test_budget.sh
       - name: Pruebas de omk usage (registros sintéticos)
         run: bash tests/test_usage.sh
       - name: Pruebas de omk setup y omk plugin (doble de Orca)

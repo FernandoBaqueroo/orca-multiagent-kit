@@ -22,11 +22,12 @@
   | Rol | Trabajo | Nivel | Revisión | Guardarraíl |
   |---|---|---|---|---|
   | | | | | |
-- Máximo de workers simultáneos: 3
+- Máximo de workers simultáneos: 2
+- Capturas por revisión visual: 10        <!-- solo las pantallas que cambian; sin número = sin tope -->
 - Commits locales de workers: sí | no
 - Revisión cruzada (otro proveedor revisa el diff): unidades L y sensibles | todas | nunca
 - Reintentos automáticos por unidad: 1
-- Presupuesto por unidad: por talla (S 15 min · M 60 min · L dividir) | <minutos fijos>
+- Presupuesto por unidad: por talla (S 15 min · M 60 min · L se puede delegar; mayor que L se divide) | <minutos fijos>
 
 ## 2. Shared — ficheros que solo toca una unidad por ronda o el coordinador
 ```

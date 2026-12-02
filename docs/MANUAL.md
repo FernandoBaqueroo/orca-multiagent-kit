@@ -69,7 +69,7 @@ orca-multiagent-kit/
 
 ## 4. Instalación (y migración desde CSR / MAW sueltos)
 
-Lo normal es un solo comando, y los tres caminos acaban en `omk setup`: `npx orca-multiagent-kit setup` (Node ≥ 18; deja `omk` instalado con `npm install -g`), el ejecutable de la release (sin Node; se abre y ya) o `curl -fsSL https://raw.githubusercontent.com/FernandoBaqueroo/orca-multiagent-kit/main/scripts/get.sh | bash` (sin Node; baja ese ejecutable y comprueba su SHA-256). `omk setup` instala las reglas y las skills, deja `omk` en el PATH y, si usas Orca, instala su plugin y abre su panel. Después tienes `omk update` (lo actualiza todo), `omk init`, `omk verify`, `omk adopt`, `omk restore` y `omk team`. `omk install` hace solo la parte de `~/.agents`.
+Lo normal es un solo comando, y los tres caminos acaban en `omk setup`: `npx orca-multiagent-kit setup` (Node ≥ 18; deja `omk` instalado con `npm install -g`), el ejecutable de la release (sin Node; se abre y ya) o `curl -fsSL https://raw.githubusercontent.com/FernandoBaqueroo/orca-multiagent-kit/main/scripts/get.sh | bash` (sin Node; baja ese ejecutable y comprueba su SHA-256). `omk setup` instala las reglas y las skills, deja `omk` en el PATH y, si usas Orca, instala su plugin y abre su panel. Después tienes `omk update` (lo actualiza todo), `omk init`, `omk verify`, `omk adopt`, `omk restore`, `omk team` y `omk budget`. `omk install` hace solo la parte de `~/.agents`.
 
 Sin Node y sin ejecutable para tu sistema, con el zip o un clon se instalan las reglas y las skills (no hay `omk` ni plugin de Orca):
 
@@ -147,6 +147,71 @@ Igual que antes; lo único que cambia es dónde vive cada cosa.
 **Roles y modelos** ([`OLIMPO.md`](OLIMPO.md)): cada unidad lleva un rol y un nivel de modelo (`alto`, `medio`, `bajo`). El modelo concreto de cada nivel y proveedor está en `~/.agents/models.md`, que es tuyo: el instalador lo crea si falta y no lo sobrescribe. Para cambiar qué modelo usa un nivel, edita ese fichero; no hay que reinstalar.
 
 El detalle está en `skills/orca/SKILL.md` y sus `references/`, y en `rules/95-multi-agent.md`.
+
+### Consumo (`omk budget`)
+
+Lo que más tokens gasta: un modelo con contexto de 1M (`[1m]`), muchos workers a la vez, revisiones visuales con decenas de capturas y conversaciones larguísimas. `omk budget` lo enseña y lo cambia **siempre con tu «sí» y una copia antes de escribir** (`omk restore <fecha>` la deshace); el kit nunca impone ni pisa en silencio tu modelo.
+
+| Valor | Dónde vive | Recomendado |
+|---|---|---|
+| Modelo (`opus`, `sonnet`, `haiku`) | `model` de `~/.claude/settings.json` | sin `[1m]` (el modelo lo eliges tú) |
+| Esfuerzo (`low`, `medium`, `high`, `xhigh`) | `effortLevel` de `~/.claude/settings.json` | sin recomendación |
+| Workers a la vez | `Máximo de workers simultáneos` de `ORCHESTRATION.md` | 2 |
+| Capturas por revisión visual | `Capturas por revisión visual` de `ORCHESTRATION.md` (solo las pantallas que cambian) | 10 |
+| Umbral de conversación larga | `threshold` de `~/.agents/budget.json` (también se lee `umbral`, como `omk usage`) | 150000 tokens de historial |
+
+```
+omk budget                         # enseña los valores y marca lo que se sale de lo recomendado
+omk budget set --model sonnet --effort high --max-workers 2 --max-shots 10 --threshold 150000 [--profiles] [--yes]
+omk budget recomendado [--profiles] [--yes]
+```
+
+`set` admite cada opción suelta; enseña el cambio, pregunta `[s/N]` y escribe de forma atómica conservando las demás claves del fichero. Sin terminal hace falta `--yes`. Los alias de modelo no admiten `[1m]` y el esfuerzo solo los valores que documenta Claude Code para `settings.json` (`max` solo vale por sesión). Opus 5.5 y los modelos posteriores **ignoran** el `effortLevel` de primer nivel y usan `modelSettings.<id del modelo>.effortLevel` (Claude Code ≥ 2.1.251, documentado en la referencia de ajustes). `omk budget set --effort` escribe `effortLevel` y, si el `model` de `settings.json` es un ID completo, también `modelSettings.<id>.effortLevel`; con un alias (`opus`, `sonnet`, `haiku`) no puede saber qué ID es y **lo avisa**: fija el esfuerzo con `/effort` en Claude Code, que lo guarda ahí.
+
+Si un `settings.json` o `budget.json` no es JSON válido, `omk budget` no lo toca y lo dice (nunca «ya está así»); un enlace (p. ej. de un gestor de dotfiles) tampoco se reescribe, y la escritura conserva el modo del fichero y reintenta un instante si Windows lo tiene bloqueado.
+
+**Perfiles de Orca** (`<datos de Orca>/claude-profiles/*/home/settings.json`; en Windows, `%APPDATA%\orca\claude-profiles`; con `OMK_ORCA_PROFILES` otra carpeta): son configuración de Orca, así que `verify` solo avisa de un `[1m]` y `omk budget set` te ofrece corregirlo con un «sí» aparte o con `--profiles` (que además aplica a los perfiles `--model` y `--effort`). `--yes` solo no los toca.
+
+**`omk setup`, `omk install` y `omk update` proponen, no imponen:** si falta o se sale algún valor recomendado hacen una pregunta `[s/N]` solo en una terminal interactiva. **`--yes` aprueba el plugin, no el consumo** (el modelo nunca se pisa en silencio): con `--yes` o sin terminal solo avisan. Para aplicar sin preguntar se usa el comando explícito: `omk budget recomendado --yes`. `omk update` no cambia un valor que ya fijaste (un 3 en `ORCHESTRATION.md`) salvo que aceptes; sí añade la línea nueva de capturas con el valor de la plantilla, como con cualquier campo nuevo. La plantilla de `ORCHESTRATION.md` trae 2 workers y 10 capturas.
+
+**`omk verify`** añade avisos de consumo que **no cuentan como fallo** (el código de salida no cambia): `[1m]` en `~/.claude/settings.json` y en cada perfil de Orca, más de 2 workers, capturas sin tope o umbral ausente.
+
+Ejemplo de `omk budget`:
+
+```
+  ◆ Consumo · omk budget
+    Claude Code ~/.claude/settings.json
+    modelo                 opus             ✓
+    esfuerzo               high             · sin valor recomendado
+    Perfiles de Orca (1)
+    00000000 modelo        opus[1m]         ! «[1m]»: omk budget set --profiles (quita «[1m]»)
+    00000000 esfuerzo      xhigh            ·
+    Proyecto ~/dev/mi-app/ORCHESTRATION.md
+    workers a la vez       3                ! recomendado 2
+    capturas por revisión  sin tope         ! recomendado 10
+    Kit ~/.agents/budget.json
+    umbral (tokens)        sin definir      ! recomendado 150000
+
+  ! 4 valores se salen de lo recomendado. Proponer todos: omk budget recomendado
+```
+
+Ejemplo de `omk verify` con avisos (sale con 0):
+
+```
+  ✓ Claude Code: skills enlazadas
+  ! ~/.claude/settings.json: el modelo «opus[1m]» lleva «[1m]» (contexto de 1M:
+    cada mensaje relee mucho más historial)
+  ! perfil de Orca 00000000: el modelo «opus[1m]» lleva «[1m]» (contexto de 1M:
+    cada mensaje relee mucho más historial)
+  ! ORCHESTRATION.md: 3 workers simultáneos (recomendado 2)
+  ! ORCHESTRATION.md: capturas por revisión visual sin tope (recomendado 10)
+  ! sin umbral de conversación larga en ~/.agents/budget.json (recomendado
+    150000 tokens)
+
+  ✓ Todo correcto 9 comprobaciones · 5 avisos
+```
+
+Solo se agregan cifras y ficheros de configuración: nada sale de tu máquina.
 
 ---
 
