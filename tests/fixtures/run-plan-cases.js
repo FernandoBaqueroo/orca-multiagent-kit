@@ -125,7 +125,7 @@ check('round declarado distinto del calculado: aviso, manda el calculado', () =>
 check('avisos: talla L sin review cross, rol Ariadna, talla S con otras', () => {
   const r = plan([unit('U1', { size: 'L' }), unit('U2', { role: 'Ariadna' }), unit('U3', { size: 'S' })]);
   const text = r.warnings.map((w) => w.message).join('\n');
-  assert.match(text, /U1: talla L: divídela/);
+  assert.doesNotMatch(text, /U1: talla L/); // L se puede delegar: solo lo mayor que L se divide
   assert.match(text, /U1: falta review: cross/);
   assert.match(text, /U2: falta review: cross/);
   assert.match(text, /U3: talla S en una ronda con otras/);

@@ -273,7 +273,6 @@ function analyze(text, shared = [], run = null) {
     const size = String(row.size || '').toUpperCase();
     const sameRound = table.filter((other) => other.round === row.round).length;
     if (row.declaredRound !== null && row.declaredRound !== row.round) warn(row, `round declarado ${row.declaredRound} ≠ calculado ${row.round} (manda el calculado)`);
-    if (size === 'L') warn(row, 'talla L: divídela antes de delegar');
     if (size === 'S' && row.round >= 1 && sameRound > 1) warn(row, 'talla S en una ronda con otras: agrúpala o hazla inline');
     const review = units.find((u) => u.id === row.id).fields.review;
     if ((size === 'L' || CROSS_ROLES.has(String(row.role || '').toLowerCase())) && review !== 'cross') warn(row, 'falta review: cross (talla L o rol Ariadna/Perséfone)');

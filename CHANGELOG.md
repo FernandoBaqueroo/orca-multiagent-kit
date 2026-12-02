@@ -10,6 +10,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Cambiado
 - La plantilla de `ORCHESTRATION.md` pasa a **2 workers simultáneos** (antes 3) y estrena la línea «Capturas por revisión visual: 10». `omk update` añade la línea nueva pero no cambia un valor de workers que ya tengas.
+- Talla L delegable: «mayor que L se divide». `omk run plan` deja de avisar «talla L: divídela» (sigue exigiendo `review: cross` en las L) y la plantilla de `ORCHESTRATION.md` lo dice igual.
 
 ## [1.8.2] - 2026-11-16
 

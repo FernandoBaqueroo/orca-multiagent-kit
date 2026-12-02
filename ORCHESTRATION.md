@@ -31,7 +31,7 @@
 - Commits locales de workers: sí
 - Revisión cruzada (otro proveedor revisa el diff): unidades L y sensibles
 - Reintentos automáticos por unidad: 1
-- Presupuesto por unidad: por talla (S 15 min · M 60 min · L dividir)
+- Presupuesto por unidad: por talla (S 15 min · M 60 min · L se puede delegar; mayor que L se divide)
 
 ## 2. Shared — ficheros que solo toca una unidad por ronda o el coordinador
 ```
