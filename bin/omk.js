@@ -46,6 +46,7 @@ ${bold('Comandos')}
   ${lime('restore')}  <fecha>                      Deshace una instalación (fecha de "omk backups")
   ${lime('update')}   [--yes] [--offline]          Lo actualiza todo: el kit, ~/.agents, todos tus proyectos registrados y el plugin de Orca
            [--here|--project <ruta>] [--no-project] [--no-plugin] [--no-hooks] [--dry-run] [--force]
+           [--check [--json]] [--notify on|off]  Solo el aviso de versión nueva (una consulta al día), sin actualizar
   ${lime('projects')} [list|add|remove|scan]       Los proyectos del kit que omk update pone al día (omk projects --help)
   ${lime('where')}                                 Muestra dónde está cada cosa
   ${lime('version')}                               Muestra la versión
@@ -144,7 +145,15 @@ plugin de Orca. Un proyecto solo se toca si alguna versión entre su sello y est
   --no-project      No toca ningún proyecto
   --no-plugin       Sin el plugin de Orca
   --no-hooks        Sin los hooks de reparto de Claude Code
-${INSTALL_OPTIONS}`,
+${INSTALL_OPTIONS}
+
+Aviso de versión (no actualiza nada, sale siempre con 0):
+  --check           Dice «Orca Multiagent Kit X disponible (tienes Y): omk update» solo si hay una versión
+                    más nueva; consulta como mucho una vez al día (caché en ~/.agents/state/update.json).
+                    Sin red o con un error, no dice nada. Con --json: {ok, current, latest, newer, checkedAt, notify}
+  --notify on|off   Enciende o apaga el aviso. Con off, --check ni consulta ni avisa y se quita el hook
+                    SessionStart del kit (el que lo lanza al abrir una sesión de Claude Code); omk update
+                    no lo vuelve a poner. Con on se restaura`,
   where: `Uso: omk where
 
 Muestra dónde está cada cosa: el kit, ~/.agents, el núcleo, las reglas, las skills y las copias.`,
@@ -402,6 +411,12 @@ else switch (cmd) {
     break;
 
   case 'update':
+    // --check y --notify no actualizan nada: solo el aviso de versión (bin/notice.js), siempre con salida 0.
+    if (rest.includes('--check') || rest.includes('--notify')) {
+      require('./notice').main(rest, { kit: KIT, version: VERSION, standalone: STANDALONE, agentsHome: AGENTS_HOME })
+        .then((code) => { process.exitCode = code; }, () => { process.exitCode = 0; });
+      break;
+    }
     finish(require('./update').update({
       kit: KIT, version: VERSION, args: rest, installer, standalone: STANDALONE, agentsHome: AGENTS_HOME,
     }));

@@ -10,9 +10,12 @@ const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
 const https = require('node:https');
 const path = require('node:path');
 const orcaCli = require('./orca');
+// La consulta del aviso de versión (HTTPS directo al registry de npm) es la del hook SessionStart.
+const { PLAIN_VERSION, registryLatest, CHECK_TIMEOUT_MS } = require(path.join(__dirname, '..', 'hooks', 'omk-notice.cjs'));
 
 const REPO = 'orca-multiagent-kit';
 const RELEASE_BASE = 'https://github.com/FernandoBaqueroo/orca-multiagent-kit';
@@ -44,8 +47,11 @@ const isTransientCopy = (kit) => kit.split(/[\\/]/).includes('_npx');
 // En Windows npm es un .cmd y Node solo lo lanza a través de una shell. Los argumentos son siempre
 // literales de este fichero (o la versión del kit, ya validada), nunca texto de fuera: van en una sola
 // cadena, que es como Node pide llamar a una shell sin que avise de argumentos sin escapar.
+// Siempre desde la carpeta de usuario y no desde la actual: en Windows cmd.exe busca npm.cmd primero en
+// la carpeta de trabajo, y un proyecto no puede decidir qué npm ni qué .npmrc se usan.
 const SAFE_ARG = /^[\w@.\-]+$/;
 function npm(args, options = {}) {
+  options = { cwd: os.homedir(), windowsHide: true, ...options };
   if (!args.every((arg) => SAFE_ARG.test(arg))) throw new Error(`argumento de npm no admitido: ${args.join(' ')}`);
   return process.platform === 'win32'
     ? spawnSync(`npm.cmd ${args.join(' ')}`, { encoding: 'utf8', shell: true, ...options })
@@ -67,12 +73,19 @@ function globalRoots(env = process.env, platform = process.platform) {
   return [...new Set(roots)];
 }
 
+/** La última versión publicada en npm, o `''` si no se pudo consultar (sin red, sin npm, tiempo agotado). */
+function npmLatest(options = {}) {
+  const found = (npm(['view', REPO, 'version'], options).stdout || '').trim();
+  // Solo x.y.z: lo que salga de aquí acaba impreso (y, en un hook, en el contexto del agente).
+  return PLAIN_VERSION.test(found) ? found : '';
+}
+
 /**
  * Trae la última versión del paquete de npm. Devuelve `true` si se instaló una nueva (y hay que
  * seguir con el omk nuevo) o `false` si esta ya es la última.
  */
 function fetchPackage(version, force, say) {
-  const latest = (npm(['view', REPO, 'version']).stdout || '').trim();
+  const latest = npmLatest();
   if (!latest) throw new Error('no se pudo consultar npm. ¿Hay conexión? Para reaplicar esta versión sin red: omk update --offline');
   if (!force && !newer(latest, version)) {
     say.current(version, newer(version, latest) ? `npm publica la ${latest}; esta copia va por delante` : '');
@@ -134,10 +147,10 @@ function checkedUrl(text) {
 }
 
 /** Abre `url` y resuelve con la respuesta, siguiendo hasta `redirects` redirecciones a URLs admitidas. */
-function open(urlText, redirects = MAX_REDIRECTS) {
+function open(urlText, redirects = MAX_REDIRECTS, signal = undefined) {
   return new Promise((resolve, reject) => {
     const url = checkedUrl(urlText);
-    const req = (url.protocol === 'https:' ? https : http).get(url, { headers: { 'user-agent': 'omk' } }, (res) => {
+    const req = (url.protocol === 'https:' ? https : http).get(url, { headers: { 'user-agent': 'omk' }, signal }, (res) => {
       const { statusCode = 0, headers } = res;
       if ([301, 302, 303, 307, 308].includes(statusCode) && headers.location) {
         res.resume();
@@ -160,8 +173,8 @@ async function follow(urlText) {
 }
 
 /** La versión de la última release: a dónde redirige `<base>/releases/latest` (…/releases/tag/vX.Y.Z). */
-async function latestRelease(base) {
-  const first = await open(`${base}/releases/latest`, MAX_REDIRECTS);
+async function latestRelease(base, signal = undefined) {
+  const first = await open(`${base}/releases/latest`, MAX_REDIRECTS, signal);
   const tag = /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(first.redirect || '');
   if (first.res) first.res.resume();
   if (!tag) throw new Error('no pude saber cuál es la última release (GitHub no redirigió a su tag)');
@@ -198,6 +211,24 @@ async function download(urlText, file, maxBytes) {
     fs.closeSync(fd);
   }
   return hash.digest('hex');
+}
+
+/**
+ * La última versión publicada, sin instalar nada: la release de GitHub para el ejecutable autónomo y el
+ * registry de npm (HTTPS directo, sin npm ni shell: esto corre en la carpeta de un proyecto) para lo demás.
+ * `null` si no se pudo saber: la consulta es una ayuda, así que sin red, con error o con el tiempo agotado
+ * no lanza nada.
+ */
+async function latestVersion({ kit, standalone, timeoutMs = CHECK_TIMEOUT_MS, base = process.env.OMK_RELEASE_BASE || RELEASE_BASE }) {
+  try {
+    const latest = kitSource(kit, standalone) === 'exe'
+      ? await latestRelease(base, AbortSignal.timeout(timeoutMs))
+      : await registryLatest({ timeoutMs });
+    return PLAIN_VERSION.test(latest) ? latest : null;
+  } catch {
+    // Sin red o sin respuesta a tiempo: no hay nada que avisar (el motivo no importa a quien llama).
+    return null;
+  }
 }
 
 /**
@@ -240,4 +271,4 @@ async function fetchExecutable({ version, target, force = false, base = process.
   return latest;
 }
 
-module.exports = { REPO, RELEASE_BASE, newer, kitSource, isTransientCopy, globalRoots, globalEntry, fetchPackage, installGlobal, fetchExecutable };
+module.exports = { REPO, npm, RELEASE_BASE, newer, kitSource, isTransientCopy, globalRoots, globalEntry, fetchPackage, installGlobal, fetchExecutable, latestVersion };

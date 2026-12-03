@@ -279,7 +279,7 @@ function lstatRegular(file) {
     if (e.code === 'ENOENT') return null;
     throw e;
   }
-  if (!st.isFile()) throw new Error(`${file} no es un fichero normal (¿un enlace?): no lo toco`);
+  if (!st.isFile()) throw Object.assign(new Error(`${file} no es un fichero normal (¿un enlace?): no lo toco`), { code: 'ENOTREGULAR' });
   return st;
 }
 
@@ -588,6 +588,6 @@ async function propose({ agentsHome, project = null, yes = false, dryRun = false
 }
 
 module.exports = {
-  RECOMMENDED, MODELS, EFFORTS, STRIP, HELP, EFFORT_ADVICE, canonicalModelId, writeAtomic, profilesRoot, readState, findings, verifyWarnings, buildChanges, applyChanges,
+  RECOMMENDED, MODELS, EFFORTS, STRIP, HELP, EFFORT_ADVICE, canonicalModelId, writeAtomic, lstatRegular, profilesRoot, readState, findings, verifyWarnings, buildChanges, applyChanges,
   parseArgs, main, propose,
 };
