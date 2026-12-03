@@ -55,7 +55,7 @@ if [ -n "${OMK_CLI:-}" ]; then
 else
   K_INSTALL="$SELF"; K_VERIFY="$SELF --verify"; K_INIT="$SELF --project-only <ruta>"; K_RESTORE="$SELF --restore"; K_BACKUPS="ls $AG/backups"
 fi
-KIT_SKILLS="kit-init orca speckit-orca-implement csr-stack csr-gate csr-audit"
+KIT_SKILLS="kit-init kit-update orca speckit-orca-implement csr-stack csr-gate csr-audit"
 # Skills de versiones anteriores que esta versión retira (consolidadas en "orca")
 OLD_SKILLS="maw-route maw-brief maw-plan maw-dispatch maw-worker maw-integrate maw-race maw-setup"
 # Ficheros de reglas que versiones anteriores (CSR v1, MAW v1) copiaban dentro de cada agente.

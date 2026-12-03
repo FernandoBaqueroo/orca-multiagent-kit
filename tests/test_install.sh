@@ -25,6 +25,9 @@ check "Codex AGENTS.md es enlace al núcleo"      '[ "$(readlink "$H/.codex/AGEN
 check "skill enlazada en Claude"                 '[ -L "$H/.claude/skills/csr-gate" ]'
 check "skill enlazada en Antigravity"            '[ -L "$H/.gemini/config/skills/orca" ]'
 check "roles de Olimpo instalados"               '[ -f "$H/.agents/skills/orca/references/olimpo.md" ]'
+check "kit-update instalada con sus references"  '[ -f "$H/.agents/skills/kit-update/SKILL.md" ] && [ -f "$H/.agents/skills/kit-update/references/git.md" ] && [ -f "$H/.agents/skills/kit-update/references/salidas.md" ]'
+check "kit-update enlazada en Claude"            '[ -L "$H/.claude/skills/kit-update" ]'
+check "kit-update enlazada en Antigravity"       '[ -L "$H/.gemini/config/skills/kit-update" ]'
 check "models.md creado desde la plantilla"      'cmp -s "$ROOT/templates/models.md" "$H/.agents/models.md"'
 check "--verify pasa"                            'HOME="$H" bash "$INSTALL" --verify >/dev/null 2>&1'
 
