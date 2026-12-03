@@ -1,44 +1,56 @@
-// El aviso de versión nueva del worker: la comprobación diaria con `omk update --check --json` en un
-// terminal en segundo plano, la tarjeta de Avisos y lo que la quita (descartar, «No avisar más»).
+// El aviso de versión nuevo del worker: lee la caché del kit y pone al día con el lanzador autónomo, sin
+// abrir terminales ni lanzar `omk`; la tarjeta de Avisos y lo que la quita (descartar, «No avisar más»).
 import { afterEach, assert, beforeEach, hostError, mockHost, mountWorker, test, type TestWorker } from 'orca/testing'
 import type { JsonValue } from 'orca/worker'
 import type { NoticeItem } from '../protocol.ts'
 import * as main from '../worker.ts'
-import { CHECK_COMMAND, MUTE_COMMAND, UPDATE_KEY, parseCheck, versionTiming } from './version.ts'
+import type { KitSystem, KitUpdateFiles } from './system.ts'
+import { MUTE_COMMAND, UPDATE_KEY, newer, parseKit, versionTiming } from './version.ts'
 
-const DAY = 24 * 60 * 60 * 1000
-const FIN = '[omk:fin] update salida=0'
-const json = (patch: Record<string, unknown> = {}) =>
-  JSON.stringify({ ok: true, current: '1.9.1', latest: '1.10.0', newer: true, checkedAt: '2026-12-03T08:00:00.000Z', notify: true, ...patch })
-// Lo que pinta el terminal: la orden tecleada, el JSON y la línea de cierre.
-const screen = (body: string | null, fin = FIN) => [`$ ${CHECK_COMMAND} --exit-marker`, ...(body === null ? [] : [body]), '', fin]
+const state = (patch: Record<string, unknown> = {}) =>
+  JSON.stringify({ notify: true, checkedAt: '2026-12-03T08:00:00.000Z', latest: '1.10.0', installed: '1.9.1', ...patch })
+const files = (patch: Record<string, unknown> = {}, installed: string | null = '1.9.1\n'): KitUpdateFiles => ({ state: state(patch), installed })
 
 const SAVED = { ...versionTiming }
 let worker: TestWorker | undefined
+let previous: KitSystem
 beforeEach(() => {
-  Object.assign(versionTiming, { startMs: 0, pollMs: 1, maxMs: 200, retryMs: DAY })
+  previous = main.hostSystem.current
+  Object.assign(versionTiming, { startMs: 0, readMs: 5, retryMs: 20 })
 })
 afterEach(async () => {
   await worker?.deactivate()
   worker = undefined
+  main.hostSystem.current = previous
   Object.assign(versionTiming, SAVED)
 })
 
-type Options = { lines?: string[]; storage?: Record<string, JsonValue>; workspace?: boolean }
-const start = async ({ lines = screen(json()), storage, workspace = true }: Options = {}) => {
+// Lo que ve el worker de `~/.agents`: `current` se puede cambiar entre vueltas; `refresh` cuenta los lanzamientos.
+type Disk = { current: KitUpdateFiles | (() => KitUpdateFiles); refresh?: () => void }
+const fakeDisk = (disk: Disk) => {
+  const refreshes: number[] = []
+  main.hostSystem.current = {
+    ...previous,
+    readKitUpdate: async () => (typeof disk.current === 'function' ? disk.current() : disk.current),
+    refreshKitUpdate: async () => {
+      refreshes.push(Date.now())
+      disk.refresh?.()
+    }
+  }
+  return refreshes
+}
+
+const start = async (storage?: Record<string, JsonValue>) => {
   worker = await mountWorker(main, {
     host: mockHost({
       storage,
       results: {
-        'workspace.readContext': workspace ? { workspaceId: 'w1', branch: 'main', displayName: 'app', terminals: [] } : null,
-        'workspace.list': {
-          workspaces: [{ id: 'w1', kind: 'worktree', name: 'app', path: '/repo/app', branch: 'refs/heads/main', hostId: null }],
-          truncated: false
-        },
+        // Sin workspace enfocado: el aviso no lo necesita.
+        'workspace.readContext': null,
+        'workspace.list': { workspaces: [], truncated: false },
         'agents.list': { agents: [] },
-        'terminal.create': { terminalId: 'tv' },
-        'terminal.read': { lines, truncated: false },
-        'terminal.close': { closed: true },
+        'terminal.create': { terminalId: 'tm' },
+        'terminal.read': { lines: [], truncated: false },
         'notifications.show': { delivered: true },
         'statusBar.update': { ok: true }
       }
@@ -50,52 +62,61 @@ const start = async ({ lines = screen(json()), storage, workspace = true }: Opti
 const settle = (ms = 40) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const list = async (w: TestWorker) => ((await w.request('notices.list')) as { items: NoticeItem[] }).items
 const card = async (w: TestWorker) => (await list(w)).find(({ kind }) => kind === 'update')
-const stored = (w: TestWorker) => w.host.data().storage[UPDATE_KEY] as { checkedAt: number; info: unknown; dismissed: string | null } | undefined
+const stored = (w: TestWorker) => w.host.data().storage[UPDATE_KEY] as { dismissed: string | null } | undefined
 
-test('parseCheck: solo avisa con el contrato exacto, newer y el aviso encendido', () => {
-  assert.deepEqual(parseCheck(screen(json())), { current: '1.9.1', latest: '1.10.0' })
-  assert.equal(parseCheck(screen(json({ newer: false }))), null)
-  assert.equal(parseCheck(screen(json({ ok: false, latest: null, newer: false }))), null)
-  assert.equal(parseCheck(screen(json({ notify: false }))), null)
-  assert.equal(parseCheck(screen(null)), null)
-  assert.equal(parseCheck(['{"ok":true,"current":"1.9.1"']), null)
-  // Texto de un terminal: una versión que no es X.Y.Z no pasa.
-  assert.equal(parseCheck(screen(json({ latest: '1.10.0; rm -rf ~' }))), null)
-  assert.equal(parseCheck(screen(json({ current: 3 }))), null)
+test('newer: compara x.y.z y no se fía de lo que no es una versión', () => {
+  assert.equal(newer('1.10.0', '1.9.1'), true)
+  assert.equal(newer('1.9.1', '1.9.1'), false)
+  assert.equal(newer('1.9.0', '1.9.1'), false)
+  assert.equal(newer('2.0.0', '1.99.99'), true)
+  assert.equal(newer('1.10.0-beta', '1.9.1'), false)
+  assert.equal(newer('1.10', '1.9.1'), false)
+  // Tope de dígitos: un número kilométrico no es una versión del kit.
+  assert.equal(newer(`${'9'.repeat(7)}.0.0`, '1.9.1'), false)
+  assert.equal(newer('1.10.0', `1.${'9'.repeat(400)}.1`), false)
 })
 
-test('parseCheck: junta la línea que un terminal estrecho parte y toma la última salida', () => {
-  const text = json()
-  const wrapped = [`$ ${CHECK_COMMAND}`, text.slice(0, 50), text.slice(50, 100), text.slice(100), FIN]
-  assert.deepEqual(parseCheck(wrapped), { current: '1.9.1', latest: '1.10.0' })
-  assert.deepEqual(parseCheck([json({ latest: '1.9.5' }), ...screen(json())]), { current: '1.9.1', latest: '1.10.0' })
+test('parseKit: solo el contrato exacto de la caché y una versión instalada válida', () => {
+  assert.deepEqual(parseKit(files()), { latest: '1.10.0', installed: '1.9.1', notify: true })
+  assert.deepEqual(parseKit(files({ notify: false })), { latest: '1.10.0', installed: '1.9.1', notify: false })
+  assert.equal(parseKit(files({ latest: null })), null)
+  assert.equal(parseKit(files({ latest: '1.10.0; rm -rf ~' })), null)
+  assert.equal(parseKit(files({ latest: `${'9'.repeat(7)}.0.0` })), null)
+  assert.equal(parseKit(files({}, null)), null)
+  assert.equal(parseKit(files({}, 'v1.9.1')), null)
+  assert.equal(parseKit({ state: null, installed: '1.9.1' }), null)
+  assert.equal(parseKit({ state: '{ roto', installed: '1.9.1' }), null)
+  assert.equal(parseKit({ state: '[]', installed: '1.9.1' }), null)
+  assert.equal(parseKit({ state: `{"latest":"1.10.0","pad":"${'x'.repeat(5000)}"}`, installed: '1.9.1' }), null)
 })
 
-test('con versión nueva, lanza la comprobación en un terminal, saca la tarjeta y cierra el terminal', async () => {
+test('con versión nueva sale la tarjeta, sin abrir terminales ni pedir workspace', async () => {
+  const refreshes = fakeDisk({ current: files() })
   const w = await start()
   await settle()
   const item = await card(w)
   assert.equal(item?.title, 'Hay una versión nueva del kit: 1.10.0 (tienes 1.9.1)')
   assert.deepEqual(item?.update, { current: '1.9.1', latest: '1.10.0' })
   assert.equal(item?.canReply, false)
-  assert.deepEqual(w.host.callsOf('terminal.create'), [{ workspaceId: 'w1', title: 'omk update --check', command: `${CHECK_COMMAND} --exit-marker` }])
-  assert.deepEqual(w.host.callsOf('terminal.close'), [{ terminalId: 'tv' }])
-  assert.equal(stored(w)?.dismissed, null)
-  assert.ok(w.posts.some(({ event }) => event === 'notices.changed'))
-  // La tarjeta no dispara notificaciones de escritorio ni deja nada en el historial.
+  assert.equal(refreshes.length, 1)
+  // S2: nada se ejecuta desde el workspace ni por el PATH (el núcleo ya miró el workspace al arrancar, no el aviso).
+  for (const method of ['terminal.create', 'terminal.read', 'terminal.close', 'terminal.sendText']) {
+    assert.equal(w.host.callsOf(method).length, 0, method)
+  }
   assert.equal(w.host.callsOf('notifications.show').length, 0)
   assert.deepEqual(w.refusals, [])
 })
 
-test('sin versión nueva, con el aviso apagado, sin red o con un omk anterior no sale nada', async () => {
-  for (const lines of [
-    screen(json({ newer: false, latest: '1.9.1' })),
-    screen(json({ notify: false })),
-    screen(json({ ok: false, latest: null, newer: false })),
-    screen(null),
-    ['omk: Opcion desconocida: --exit-marker']
+test('sin versión nueva, con el kit al día o por delante, o sin caché legible, no sale nada', async () => {
+  for (const disk of [
+    files({ latest: '1.9.1' }),
+    files({ latest: '1.9.0' }),
+    { state: null, installed: '1.9.1' },
+    { state: '{ roto', installed: '1.9.1' },
+    files({}, null)
   ]) {
-    const w = await start({ lines })
+    fakeDisk({ current: disk })
+    const w = await start()
     await settle()
     assert.equal(await card(w), undefined)
     assert.deepEqual(w.refusals, [])
@@ -104,115 +125,152 @@ test('sin versión nueva, con el aviso apagado, sin red o con un omk anterior no
   }
 })
 
-test('sin omk en el PATH no avisa ni pregunta, y no vuelve a probar hasta mañana', async () => {
-  const w = await start({ lines: ['omk : The term \'omk\' is not recognized as the name of a cmdlet'] })
-  await settle()
-  assert.equal(await card(w), undefined)
-  assert.equal(w.host.callsOf('terminal.create').length, 1)
-  assert.ok(w.logs.some((line) => line.includes('omk no está instalado')))
-  assert.ok((stored(w)?.checkedAt ?? 0) > 0)
-})
-
-test('sin workspace activo no abre terminal, lo apunta en el log y lo reintenta', async () => {
-  Object.assign(versionTiming, { retryMs: 10 })
-  const w = await start({ workspace: false })
+test('con el aviso apagado («No avisar más») no sale nada y no se lanza nada', async () => {
+  const refreshes = fakeDisk({ current: files({ notify: false }) })
+  const w = await start()
   await settle(60)
   assert.equal(await card(w), undefined)
+  assert.equal(refreshes.length, 0)
   assert.equal(w.host.callsOf('terminal.create').length, 0)
-  assert.ok(w.logs.some((line) => line.startsWith('versión: comprobación no hecha')))
-  assert.equal(stored(w), undefined)
-  // Reintenta: cada intento vuelve a mirar el workspace.
-  assert.ok(w.host.callsOf('workspace.readContext').length > 1)
 })
 
-test('un terminal que no termina a tiempo no deja tarjeta, se cierra y se reintenta', async () => {
-  const w = await start({ lines: [`$ ${CHECK_COMMAND}`] })
-  await settle(300)
+test('pone al día la caché una vez al día aunque lea cada poco, y relee tras el lanzador', async () => {
+  let latest = '1.9.1'
+  const refreshes = fakeDisk({ current: () => files({ latest }), refresh: () => (latest = '1.10.0') })
+  const w = await start()
+  await settle(80)
+  assert.equal(refreshes.length, 1)
+  assert.equal((await card(w))?.update?.latest, '1.10.0')
+})
+
+test('F2: si el kit se actualizó por otra vía, la tarjeta se va al releer la versión instalada', async () => {
+  let installed = '1.9.1\n'
+  fakeDisk({ current: () => files({}, installed) })
+  const w = await start()
+  await settle()
+  assert.ok(await card(w))
+  installed = '1.10.0\n'
+  await settle(60)
   assert.equal(await card(w), undefined)
-  assert.ok(w.logs.some((line) => line.includes('no terminó a tiempo')))
-  assert.ok(w.host.callsOf('terminal.close').length >= 1)
-  assert.equal(stored(w), undefined)
+  assert.ok(w.posts.filter(({ event }) => event === 'notices.changed').length >= 2)
 })
 
-test('una comprobación de hace menos de un día no repite la consulta pero enseña la tarjeta guardada', async () => {
-  const w = await start({
-    storage: { [UPDATE_KEY]: { checkedAt: Date.now() - 3_600_000, info: { current: '1.9.1', latest: '1.10.0' }, dismissed: null } }
-  })
-  await settle()
-  assert.equal((await card(w))?.update?.latest, '1.10.0')
-  assert.equal(w.host.callsOf('terminal.create').length, 0)
-})
-
-test('una comprobación de hace más de un día, o con la fecha en el futuro, se repite', async () => {
-  for (const checkedAt of [Date.now() - DAY - 1000, Date.now() + DAY]) {
-    const w = await start({ storage: { [UPDATE_KEY]: { checkedAt, info: null, dismissed: null } } })
-    await settle()
-    assert.equal(w.host.callsOf('terminal.create').length, 1)
-    assert.equal((await card(w))?.update?.latest, '1.10.0')
-    await w.deactivate()
-    worker = undefined
+test('si el lanzador falla, no hay tarjeta de más y los reintentos van espaciándose (backoff)', async () => {
+  const attempts: number[] = []
+  main.hostSystem.current = {
+    ...previous,
+    readKitUpdate: async () => ({ state: null, installed: '1.9.1' }),
+    refreshKitUpdate: async () => {
+      attempts.push(Date.now())
+      throw Object.assign(new Error('no existe el lanzador'), { code: 'unavailable' })
+    }
   }
+  Object.assign(versionTiming, { retryMs: 20, readMs: 5 })
+  const w = await start()
+  await settle(260)
+  assert.equal(await card(w), undefined)
+  // Sin backoff serían ~50 intentos; con él (20, 40, 80, 160…) caben pocos y cada hueco es mayor.
+  assert.ok(attempts.length >= 3 && attempts.length <= 6, `intentos: ${attempts.length}`)
+  const gaps = attempts.slice(1).map((at, i) => at - (attempts[i] ?? at))
+  assert.ok((gaps[1] ?? 0) > (gaps[0] ?? 0), `huecos: ${gaps.join(',')}`)
+  assert.ok(w.logs.some((line) => line.includes('no pude poner al día la caché del aviso (intento 1)')))
 })
 
-test('un estado guardado dañado se ignora y se vuelve a consultar', async () => {
-  const w = await start({ storage: { [UPDATE_KEY]: { checkedAt: 'ayer', info: { current: 'x', latest: 7 }, dismissed: { a: 1 } } } })
+test('un fallo al leer el disco se apunta en el log y no deja tarjeta', async () => {
+  main.hostSystem.current = {
+    ...previous,
+    readKitUpdate: async () => {
+      throw Object.assign(new Error('EACCES'), { code: 'EACCES' })
+    },
+    refreshKitUpdate: async () => undefined
+  }
+  const w = await start()
   await settle()
-  assert.equal(w.host.callsOf('terminal.create').length, 1)
-  assert.equal((await card(w))?.update?.latest, '1.10.0')
+  assert.equal(await card(w), undefined)
+  assert.ok(w.logs.some((line) => line.includes('no pude leer la caché del aviso')))
 })
 
-test('descartarla la oculta hasta la siguiente versión, también tras reiniciar', async () => {
+test('descartarla la oculta hasta una versión más nueva que la descartada, también tras reiniciar', async () => {
+  let latest = '1.10.0'
+  fakeDisk({ current: () => files({ latest }) })
   const w = await start()
   await settle()
   const result = await w.request('notices.dismiss', { id: 'update' })
   assert.match(result.message, /Descartado: Hay una versión nueva del kit: 1\.10\.0/)
   assert.equal(await card(w), undefined)
-  assert.equal(stored(w)?.dismissed, '1.10.0')
-  const saved = JSON.parse(JSON.stringify(stored(w))) as JsonValue
+  assert.deepEqual(stored(w), { dismissed: '1.10.0' })
+  // Sigue oculta en las lecturas siguientes y tras reiniciar el worker.
+  await settle(30)
+  assert.equal(await card(w), undefined)
   await w.deactivate()
   worker = undefined
-  // Reiniciado el mismo día con lo guardado: sigue oculta y no consulta.
-  const again = await start({ storage: { [UPDATE_KEY]: saved } })
+  const again = await start({ [UPDATE_KEY]: { dismissed: '1.10.0' } })
   await settle()
   assert.equal(await card(again), undefined)
-  assert.equal(again.host.callsOf('terminal.create').length, 0)
-  await again.deactivate()
-  worker = undefined
-  // Al día siguiente sale una versión más nueva que la descartada: vuelve.
-  const next = await start({
-    lines: screen(json({ latest: '1.11.0' })),
-    storage: { [UPDATE_KEY]: { ...(saved as Record<string, JsonValue>), checkedAt: Date.now() - DAY - 1000 } }
-  })
+  // Una versión más nueva que la descartada vuelve a avisar.
+  latest = '1.10.1'
+  await settle(30)
+  assert.equal((await card(again))?.update?.latest, '1.10.1')
+})
+
+test('«mayor que», no «distinto de»: una versión menor que la descartada sigue oculta', async () => {
+  fakeDisk({ current: files({ latest: '1.9.5' }) })
+  const w = await start({ [UPDATE_KEY]: { dismissed: '1.10.0' } })
   await settle()
-  assert.equal((await card(next))?.update?.latest, '1.11.0')
+  assert.equal(await card(w), undefined)
+})
+
+test('un estado guardado dañado se ignora', async () => {
+  fakeDisk({ current: files() })
+  const w = await start({ [UPDATE_KEY]: { dismissed: { a: 1 } } })
+  await settle()
+  assert.equal((await card(w))?.update?.latest, '1.10.0')
 })
 
 test('«No avisar más» lanza omk update --notify off como acción y quita la tarjeta', async () => {
-  const w = await start()
+  fakeDisk({ current: files() })
+  // Estando enfocado un workspace, la acción abre su terminal como las demás.
+  worker = await mountWorker(main, {
+    host: mockHost({
+      results: {
+        'workspace.readContext': { workspaceId: 'w1', branch: 'main', displayName: 'app', terminals: [] },
+        'workspace.list': {
+          workspaces: [{ id: 'w1', kind: 'worktree', name: 'app', path: '/repo/app', branch: 'refs/heads/main', hostId: null }],
+          truncated: false
+        },
+        'agents.list': { agents: [] },
+        'terminal.create': { terminalId: 'tm' },
+        'terminal.read': { lines: [], truncated: false },
+        'notifications.show': { delivered: true },
+        'statusBar.update': { ok: true }
+      }
+    })
+  })
+  const w = worker
   await settle()
   const result = await w.request('update.mute')
   assert.match(result.message, /omk update --notify off/)
-  const creates = w.host.callsOf('terminal.create') as { title: string; command: string }[]
-  assert.deepEqual(creates.at(-1), { workspaceId: 'w1', title: 'omk update --notify off', command: `${MUTE_COMMAND} --exit-marker` })
+  assert.deepEqual(w.host.callsOf('terminal.create'), [{ workspaceId: 'w1', title: 'omk update --notify off', command: `${MUTE_COMMAND} --exit-marker` }])
   assert.equal(await card(w), undefined)
-  assert.equal(stored(w)?.dismissed, '1.10.0')
+  assert.deepEqual(stored(w), { dismissed: '1.10.0' })
 })
 
 test('si «No avisar más» no se puede lanzar, el error llega al panel y la tarjeta se queda', async () => {
+  fakeDisk({ current: files() })
   const w = await start()
   await settle()
-  w.host.respond('terminal.create', () => {
-    throw hostError('unavailable', 'sin terminal')
+  w.host.respond('workspace.readContext', () => {
+    throw hostError('unavailable', 'sin workspace')
   })
-  await assert.rejects(w.request('update.mute'), /sin terminal/)
+  await assert.rejects(w.request('update.mute'), /sin workspace|No identifico/)
   assert.ok(await card(w))
-  assert.equal(stored(w)?.dismissed, null)
+  assert.equal(stored(w), undefined)
 })
 
-test('el aviso es solo de lectura: nunca lanza omk update ni responde por la tarjeta', async () => {
+test('la tarjeta no se puede responder: no escribe en ningún terminal', async () => {
+  fakeDisk({ current: files() })
   const w = await start()
   await settle()
-  const commands = (w.host.callsOf('terminal.create') as { command: string }[]).map(({ command }) => command)
-  assert.deepEqual(commands, [`${CHECK_COMMAND} --exit-marker`])
   await assert.rejects(w.request('notices.reply', { id: 'update', text: 'sí' }), /no se le puede escribir/)
+  assert.equal(w.host.callsOf('terminal.sendText').length, 0)
 })

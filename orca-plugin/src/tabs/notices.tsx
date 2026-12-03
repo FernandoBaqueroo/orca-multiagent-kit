@@ -225,10 +225,10 @@ function UpdateNotice({ notice }: { notice: NoticeItem }) {
           <Button icon="download" disabled={working} onPress={() => updateKit(notice.id)}>
             Actualizar
           </Button>
-          <Button variant="outline" icon="close" disabled={working} onPress={muteUpdates}>
+          <Button variant="outline" icon="bell" disabled={working} onPress={muteUpdates}>
             No avisar más
           </Button>
-          <Button variant="ghost" size="sm" disabled={working} onPress={() => dismiss(notice.id)}>
+          <Button variant="ghost" size="sm" icon="close" disabled={working} onPress={() => dismiss(notice.id)}>
             Descartar
           </Button>
         </Row>

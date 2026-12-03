@@ -1,6 +1,6 @@
 // Lo que el worker lee del disco para los chats de Orca, contra una carpeta temporal de verdad.
 import { afterEach, assert, test } from 'orca/testing'
-import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createNodeSystem, PLAN_FILE_MAX } from './system.ts'
@@ -55,4 +55,65 @@ test('un id de run que no es de Orca no llega a la CLI', async () => {
   for (const id of ['run_x; rm -rf ~', '--help', 'run:otro', '']) {
     await assert.rejects(createNodeSystem().sendToRun(id, 'asunto', 'sí'), /no válido/)
   }
+})
+
+// Una carpeta del kit de mentira, en la que `AGENT_KIT_HOME` apunta mientras dura `run`.
+const withKitHome = async (run: (home: string) => Promise<void>) => {
+  dir = await mkdtemp(join(tmpdir(), 'omk-kit-'))
+  const saved = process.env.AGENT_KIT_HOME
+  process.env.AGENT_KIT_HOME = dir
+  try {
+    await run(dir)
+  } finally {
+    if (saved === undefined) delete process.env.AGENT_KIT_HOME
+    else process.env.AGENT_KIT_HOME = saved
+  }
+}
+
+test('lee la caché del aviso y la versión instalada de la carpeta del kit, y solo eso', async () => {
+  await withKitHome(async (home) => {
+    const system = createNodeSystem()
+    assert.deepEqual(await system.readKitUpdate(), { state: null, installed: null })
+    await mkdir(join(home, 'state'), { recursive: true })
+    await writeFile(join(home, 'state', 'update.json'), '{"latest":"1.10.0"}')
+    await writeFile(join(home, 'AGENT_KIT_VERSION'), '1.9.1\n')
+    assert.deepEqual(await system.readKitUpdate(), { state: '{"latest":"1.10.0"}', installed: '1.9.1\n' })
+    // Un fichero enorme o una carpeta en su lugar no se leen.
+    await writeFile(join(home, 'state', 'update.json'), 'x'.repeat(5000))
+    await rm(join(home, 'AGENT_KIT_VERSION'))
+    await mkdir(join(home, 'AGENT_KIT_VERSION'))
+    assert.deepEqual(await system.readKitUpdate(), { state: null, installed: null })
+  })
+})
+
+test('el lanzador del kit corre con la carpeta del usuario como cwd, por ruta absoluta y sin shell', async () => {
+  await withKitHome(async (home) => {
+    await mkdir(join(home, 'hooks'), { recursive: true })
+    // Deja constancia de dónde y con qué intérprete se ejecutó.
+    await writeFile(
+      join(home, 'hooks', 'omk-notice.cjs'),
+      "require('node:fs').writeFileSync(require('node:path').join(__dirname, 'ran.json'), JSON.stringify({ cwd: process.cwd(), exec: process.execPath, node: process.env.NODE_OPTIONS ?? null }))"
+    )
+    const saved = process.env.NODE_OPTIONS
+    process.env.NODE_OPTIONS = '--no-warnings'
+    try {
+      await createNodeSystem().refreshKitUpdate()
+    } finally {
+      if (saved === undefined) delete process.env.NODE_OPTIONS
+      else process.env.NODE_OPTIONS = saved
+    }
+    const ran = JSON.parse(await readFile(join(home, 'hooks', 'ran.json'), 'utf8')) as { cwd: string; exec: string; node: string | null }
+    assert.equal(await realpath(ran.cwd), await realpath(home))
+    assert.equal(ran.exec, process.execPath)
+    assert.equal(ran.node, null)
+  })
+})
+
+test('sin lanzador, o si el lanzador falla, refreshKitUpdate lanza', async () => {
+  await withKitHome(async (home) => {
+    await assert.rejects(createNodeSystem().refreshKitUpdate(), /anterior al aviso/)
+    await mkdir(join(home, 'hooks'), { recursive: true })
+    await writeFile(join(home, 'hooks', 'omk-notice.cjs'), 'process.exit(3)')
+    await assert.rejects(createNodeSystem().refreshKitUpdate())
+  })
 })

@@ -467,7 +467,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   registerBudget(ctx, { run: runOmk, fromPanel, invalidParams })
   registerNotices(ctx)
-  registerVersionCheck(ctx, { run: runOmk, workspaceId: activeWorkspaceId, fromPanel, sleep })
+  registerVersionCheck(ctx, { run: runOmk, fromPanel, sleep })
   registerWorktrees(ctx)
   registerHistory(ctx)
 

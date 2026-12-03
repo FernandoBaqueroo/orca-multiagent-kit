@@ -3,16 +3,29 @@
 // - leer los `plan.json` de la skill orca del disco, y
 // - mandar la respuesta de la persona al buzón del run con `orca orchestration send`, que Orca
 //   entrega en el chat del coordinador.
+// - leer la caché del aviso de versión (`~/.agents/state/update.json`) y, para ponerla al día,
+//   ejecutar el lanzador autónomo del kit (`~/.agents/hooks/omk-notice.cjs`).
 // Nunca pasa por una shell: `execFile` con los argumentos tal cual. Los tests lo sustituyen.
 
 /** Un `plan.json` de `<workspace>/.work/runs/<run>/`. */
 export type PlanFile = { path: string; mtimeMs: number; content: string }
+
+/** Lo que el aviso de versión lee de `~/.agents`: el texto de cada fichero, o `null` si no existe. */
+export type KitUpdateFiles = { state: string | null; installed: string | null }
 
 export type KitSystem = {
   /** Los `plan.json` de un workspace, cambiados después de `since` (ms desde epoch). */
   readPlans(workspacePath: string, since: number): Promise<PlanFile[]>
   /** Manda `body` al buzón del run de Orca `orcaRun`: le llega al coordinador en su chat. */
   sendToRun(orcaRun: string, subject: string, body: string): Promise<void>
+  /** `state/update.json` y `AGENT_KIT_VERSION` de la carpeta del kit del usuario (solo lectura). */
+  readKitUpdate(): Promise<KitUpdateFiles>
+  /**
+   * Pone al día la caché del aviso: ejecuta `hooks/omk-notice.cjs` de la carpeta del kit del usuario con
+   * el intérprete de este worker por su ruta absoluta y la carpeta del usuario como cwd. Nada se
+   * resuelve por el PATH ni desde un workspace. Lanza si no se pudo.
+   */
+  refreshKitUpdate(): Promise<void>
 }
 
 export const PLAN_FILE_MAX = 64 * 1024
@@ -21,6 +34,8 @@ export const ORCA_RUN = /^run_[a-z0-9]{4,40}$/
 const KIT_RUN = /^(?!\.+$)[\w.-]{1,80}$/
 const RUNS_MAX = 50
 const SEND_TIMEOUT_MS = 20_000
+const KIT_FILE_MAX = 4096
+const REFRESH_TIMEOUT_MS = 15_000
 
 // Lo que falta es lo normal (no hay run, ni plan, ni esa ruta en esta plataforma); otro error sube.
 const isMissing = (error: unknown) => {
@@ -66,8 +81,64 @@ async function cliEnv(): Promise<Record<string, string | undefined>> {
   return env
 }
 
+/** La carpeta del kit del usuario, como la resuelve `omk` (`AGENT_KIT_HOME` o `~/.agents`). */
+async function agentsHome(): Promise<string> {
+  const [os, path] = await Promise.all([import('node:os'), import('node:path')])
+  return process.env.AGENT_KIT_HOME || path.join(os.homedir(), '.agents')
+}
+
+// Un fichero pequeño de la carpeta del kit; `null` si no existe o no es un fichero normal de ese tamaño.
+async function readKitFile(file: string): Promise<string | null> {
+  const fs = await import('node:fs/promises')
+  try {
+    const stat = await fs.stat(file)
+    if (!stat.isFile() || stat.size > KIT_FILE_MAX) return null
+    return await fs.readFile(file, 'utf8')
+  } catch (error) {
+    if (isMissing(error)) return null
+    throw error
+  }
+}
+
 export function createNodeSystem(): KitSystem {
   return {
+    async readKitUpdate() {
+      const path = await import('node:path')
+      const home = await agentsHome()
+      const [state, installed] = await Promise.all([
+        readKitFile(path.join(home, 'state', 'update.json')),
+        readKitFile(path.join(home, 'AGENT_KIT_VERSION'))
+      ])
+      return { state, installed }
+    },
+
+    async refreshKitUpdate() {
+      const [cp, path, fs, env, home] = await Promise.all([
+        import('node:child_process'),
+        import('node:path'),
+        import('node:fs/promises'),
+        cliEnv(),
+        agentsHome()
+      ])
+      const hook = path.join(home, 'hooks', 'omk-notice.cjs')
+      if (!(await fs.stat(hook).catch(() => null))?.isFile()) {
+        throw Object.assign(new Error('no existe ~/.agents/hooks/omk-notice.cjs: el kit instalado es anterior al aviso'), { code: 'unavailable' })
+      }
+      // El worker corre con el Node de Orca (Electron en modo Node): se le pide lo mismo al hijo.
+      // Sin NODE_OPTIONS ni NODE_PATH: no cargan nada ajeno al lanzador.
+      const childEnv = { ...env, ELECTRON_RUN_AS_NODE: '1' }
+      delete childEnv.NODE_OPTIONS
+      delete childEnv.NODE_PATH
+      await new Promise<void>((resolve, reject) => {
+        cp.execFile(
+          process.execPath,
+          [hook],
+          { cwd: home, timeout: REFRESH_TIMEOUT_MS, windowsHide: true, env: childEnv, maxBuffer: 64 * 1024 },
+          (error) => (error ? reject(error) : resolve())
+        )
+      })
+    },
+
     async readPlans(workspacePath, since) {
       const fs = await import('node:fs/promises')
       const path = await import('node:path')

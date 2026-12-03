@@ -1,186 +1,152 @@
-// Aviso de versión nueva del kit, lado del worker. Al arrancar y como mucho una vez al día lanza
-// `omk update --check --json` en un terminal en segundo plano del workspace activo, lee su salida con
-// `terminal.read` (es la única vía que tiene un plugin: no hay API para ejecutar un comando y leer su
-// resultado) y cierra el terminal. Si hay una versión más nueva y el aviso no está apagado, la tarjeta
-// sale en Avisos (src/worker/notices.ts). Un fallo (sin workspace, sin `omk`, sin red, un `omk`
-// anterior) no enseña nada: se apunta en el log y se reintenta; nunca se pregunta ni se actualiza.
-// Lo guardado (`update.v1`) hace que reiniciar el worker no repita la consulta ni resucite lo descartado.
+// Aviso de versión nueva del kit, lado del worker. No lanza `omk` ni abre terminales: ningún ejecutable
+// se resuelve desde un workspace ni por el PATH (en Windows, `omk.cmd` buscaría `node.cmd` en el
+// proyecto y ejecutaría su código). Lee la caché que deja el aviso del kit (`~/.agents/state/update.json`,
+// con la versión instalada en `~/.agents/AGENT_KIT_VERSION`) y, para ponerla al día, ejecuta una vez al día
+// el lanzador autónomo `~/.agents/hooks/omk-notice.cjs` con rutas absolutas y la carpeta del usuario como
+// cwd (src/worker/system.ts). Si hay una versión más nueva que la instalada y el aviso no está apagado
+// (`notify`), la tarjeta sale en Avisos (src/worker/notices.ts). Sin kit, sin lanzador, sin red o con el
+// aviso apagado no sale nada, y con el aviso apagado no se lanza nada.
+// Lo guardado (`update.v1`) es solo la versión descartada: reiniciar el worker no la resucita.
 import type { JsonValue } from 'orca/worker'
-import { EXIT_MARKER_FLAG, exitCodeOf, isMissingCommand, lacksExitMarker } from '../kit.ts'
 import type { UpdateInfo } from '../protocol.ts'
 import type { KitContext } from './context.ts'
 
 export const UPDATE_KEY = 'update.v1'
-// `--dry-run` es un seguro: un `omk` anterior al aviso no conoce `--check` y lo ignoraría, pero con
-// `--dry-run` su `omk update` solo simula. El `omk` nuevo atiende `--check` antes y no lo mira.
-export const CHECK_COMMAND = 'omk update --check --json --dry-run'
 export const MUTE_COMMAND = 'omk update --notify off'
 
-/** Esperas de la comprobación; los tests las acortan. */
+/** Esperas del aviso; los tests las acortan. */
 export const versionTiming = {
-  /** Tras arrancar el worker, para no competir con el arranque de Orca ni con el primer workspace. */
+  /** Tras arrancar el worker, para no competir con el arranque de Orca. */
   startMs: 20_000,
-  pollMs: 500,
-  /** Lo que se espera a que `omk` termine (una consulta a npm sin red puede tardar). */
-  maxMs: 60_000,
+  /** Cada cuánto se vuelve a leer la caché y la versión instalada (solo lectura, sin red). */
+  readMs: 60 * 60 * 1000,
   dayMs: 24 * 60 * 60 * 1000,
-  /** Si no se pudo comprobar (sin workspace, terminal que falla): cuándo se vuelve a intentar. */
+  /** Primer reintento del lanzador si falla; se duplica en cada fallo hasta un día. */
   retryMs: 15 * 60 * 1000
 }
 
-const READ_LINES = 200
-// El JSON ocupa una línea, pero un terminal estrecho puede partirla: se juntan hasta tantas.
-const JSON_LINES_MAX = 4
-const PLAIN_VERSION = /^\d+\.\d+\.\d+$/
+// Hasta seis dígitos por número: más largo no es una versión del kit y no se compara.
+const PLAIN_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/
+const STATE_MAX = 4096
 
-type State = { checkedAt: number; info: UpdateInfo | null; dismissed: string | null }
-const EMPTY: State = { checkedAt: 0, info: null, dismissed: null }
+type Stored = { dismissed: string | null }
+type Known = { latest: string; installed: string; notify: boolean }
 
 const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const version = (value: unknown): value is string => typeof value === 'string' && PLAIN_VERSION.test(value)
 
-function parseInfo(value: unknown): UpdateInfo | null {
-  if (typeof value !== 'object' || value === null) return null
-  const { current, latest } = value as Record<string, unknown>
-  return version(current) && version(latest) ? { current, latest } : null
+/** Si la versión `a` es posterior a `b` (x.y.z); si alguna no lo es, no. */
+export function newer(a: string, b: string): boolean {
+  if (!version(a) || !version(b)) return false
+  const x = a.split('.').map(Number)
+  const y = b.split('.').map(Number)
+  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return (x[i] ?? 0) > (y[i] ?? 0)
+  return false
 }
 
-function parseState(value: unknown): State {
-  if (typeof value !== 'object' || value === null) return EMPTY
-  const { checkedAt, info, dismissed } = value as Record<string, unknown>
-  return {
-    checkedAt: typeof checkedAt === 'number' && Number.isFinite(checkedAt) ? checkedAt : 0,
-    info: parseInfo(info),
-    dismissed: version(dismissed) ? dismissed : null
-  }
+function parseStored(value: unknown): Stored {
+  const dismissed = typeof value === 'object' && value !== null ? (value as Record<string, unknown>).dismissed : null
+  return { dismissed: version(dismissed) ? dismissed : null }
 }
 
 /**
- * Lo que la salida de `omk update --check --json` pide avisar: la versión instalada y la nueva, o
- * `null` si no hay nada que avisar (sin red o error, ya al día, avisos apagados, salida que no es el JSON).
- * La salida es texto de un terminal: solo se admite el contrato exacto (U2: `{ok,current,latest,newer,checkedAt,notify}`).
+ * Lo que dicen los dos ficheros del kit: la última versión conocida, la instalada y si el aviso está
+ * encendido. `null` si no hay con qué comparar (sin caché, JSON roto, sin versión instalada). Son textos
+ * de disco: solo se admite el contrato exacto del lanzador (bin/notice.js, hooks/omk-notice.cjs).
  */
-export function parseCheck(lines: readonly string[]): UpdateInfo | null {
-  let start = -1
-  for (let i = lines.length - 1; i >= 0; i -= 1) {
-    if (/^\s*\{\s*"ok"/.test(lines[i] ?? '')) {
-      start = i
-      break
-    }
+export function parseKit(files: { state: string | null; installed: string | null }): Known | null {
+  const installed = (files.installed ?? '').trim()
+  if (!version(installed) || files.state === null || files.state.length > STATE_MAX) return null
+  let data: unknown
+  try {
+    data = JSON.parse(files.state)
+  } catch {
+    // JSON roto o a medio escribir: sin caché que leer; se lee otra vez en la siguiente vuelta.
+    return null
   }
-  if (start === -1) return null
-  let text = ''
-  let parsed: unknown
-  for (let i = start; i < Math.min(lines.length, start + JSON_LINES_MAX); i += 1) {
-    text += (lines[i] ?? '').trim()
-    try {
-      parsed = JSON.parse(text)
-      break
-    } catch {
-      // Línea partida por el ancho del terminal: se sigue con la siguiente.
-    }
-  }
-  if (typeof parsed !== 'object' || parsed === null) return null
-  const { ok, newer, notify } = parsed as Record<string, unknown>
-  if (ok !== true || newer !== true || notify === false) return null
-  return parseInfo(parsed)
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return null
+  const { latest, notify } = data as Record<string, unknown>
+  return version(latest) ? { latest, installed, notify: notify !== false } : null
 }
-
-type Checked = { done: true; info: UpdateInfo | null } | { done: false }
 
 export type VersionDeps = {
   /** Abre un terminal con `command` y lo sigue como acción (`runOmk` de src/worker.ts). */
   run: (title: string, command: string) => Promise<string>
-  /** El workspace activo; lanza si no hay. */
-  workspaceId: () => Promise<string>
   /** Convierte el resultado o el error de una acción en la respuesta al panel. */
   fromPanel: (label: string, run: () => Promise<string>) => Promise<{ message: string }>
   sleep: (ms: number) => Promise<void>
 }
 
-export function registerVersionCheck(ctx: KitContext, { run, workspaceId, fromPanel, sleep }: VersionDeps): void {
-  let state = EMPTY
+export function registerVersionCheck(ctx: KitContext, { run, fromPanel, sleep }: VersionDeps): void {
+  let stored: Stored = { dismissed: null }
+  // Lo último leído de disco; la versión instalada se relee en cada vuelta, antes de pintar.
+  let known: Known | null = null
+  // Desde cuándo se ve la versión que se avisa: no se reinicia en cada lectura.
+  let seen: { latest: string; at: number } | null = null
 
   const save = () => {
-    void ctx.storage.set(UPDATE_KEY, state as unknown as JsonValue).catch((error: unknown) => {
+    void ctx.storage.set(UPDATE_KEY, stored as unknown as JsonValue).catch((error: unknown) => {
       ctx.log(`versión: no pude guardar «${UPDATE_KEY}»: ${describeError(error)}`)
     })
   }
 
-  // La tarjeta sale si hay versión nueva y no es la que se descartó.
+  // La tarjeta sale si hay una versión más nueva que la instalada, el aviso está encendido y es más nueva
+  // que la que se descartó (no basta con que sea distinta).
   const publish = () => {
-    const { info, dismissed } = state
-    ctx.emit('update', { info: info !== null && info.latest !== dismissed ? info : null, at: state.checkedAt || Date.now() })
+    let info: UpdateInfo | null = null
+    if (known !== null && known.notify && newer(known.latest, known.installed)) {
+      if (stored.dismissed === null || newer(known.latest, stored.dismissed)) info = { current: known.installed, latest: known.latest }
+    }
+    if (info !== null && seen?.latest !== info.latest) seen = { latest: info.latest, at: Date.now() }
+    ctx.emit('update', { info, at: seen?.at ?? Date.now() })
   }
 
-  const closeTerminal = async (terminalId: string) => {
+  const read = async () => {
     try {
-      await ctx.host.call('terminal.close', { terminalId })
+      known = parseKit(await ctx.system.readKitUpdate())
     } catch (error) {
-      ctx.log(`versión: no pude cerrar el terminal de la comprobación: ${describeError(error)}`)
+      ctx.log(`versión: no pude leer la caché del aviso: ${describeError(error)}`)
+      known = null
     }
   }
 
-  // Lanza la comprobación y espera su salida. `done: false` si no se pudo hacer (se reintenta pronto).
-  const check = async (): Promise<Checked> => {
-    let terminalId: string | undefined
+  let failures = 0
+  let nextRefresh = 0
+  // Una vuelta: lee, y si el aviso está encendido y toca (una vez al día; con backoff si falla) pone al
+  // día la caché con el lanzador del kit. Con el aviso apagado no lanza nada.
+  const tick = async () => {
+    await read()
+    if (known?.notify === false || Date.now() < nextRefresh) return publish()
     try {
-      const workspace = await workspaceId()
-      ;({ terminalId } = await ctx.host.call('terminal.create', {
-        workspaceId: workspace,
-        title: 'omk update --check',
-        command: `${CHECK_COMMAND} ${EXIT_MARKER_FLAG}`
-      }))
-      const deadline = Date.now() + versionTiming.maxMs
-      while (Date.now() <= deadline) {
-        await sleep(versionTiming.pollMs)
-        const { lines } = await ctx.host.call('terminal.read', { terminalId, maxLines: READ_LINES })
-        if (exitCodeOf(lines) !== null) return { done: true, info: parseCheck(lines) }
-        if (isMissingCommand(lines) || lacksExitMarker(lines)) {
-          ctx.log('versión: omk no está instalado o es anterior al aviso de versión: no se comprueba hasta mañana')
-          return { done: true, info: null }
-        }
-      }
-      ctx.log('versión: omk update --check no terminó a tiempo; se reintenta')
-      return { done: false }
+      await ctx.system.refreshKitUpdate()
+      failures = 0
+      nextRefresh = Date.now() + versionTiming.dayMs
+      await read()
     } catch (error) {
-      ctx.log(`versión: comprobación no hecha, se reintenta: ${describeError(error)}`)
-      return { done: false }
-    } finally {
-      if (terminalId !== undefined) await closeTerminal(terminalId)
+      failures += 1
+      nextRefresh = Date.now() + Math.min(versionTiming.dayMs, versionTiming.retryMs * 2 ** (failures - 1))
+      ctx.log(`versión: no pude poner al día la caché del aviso (intento ${failures}): ${describeError(error)}`)
+      await read()
     }
-  }
-
-  // Una comprobación; devuelve cuánto esperar hasta la siguiente.
-  const tick = async (): Promise<number> => {
-    const result = await check()
-    if (!result.done) return versionTiming.retryMs
-    state = { ...state, checkedAt: Date.now(), info: result.info }
-    save()
     publish()
-    return versionTiming.dayMs
   }
 
   const loop = async () => {
     await sleep(versionTiming.startMs)
     try {
-      state = parseState(await ctx.storage.get(UPDATE_KEY))
+      stored = parseStored(await ctx.storage.get(UPDATE_KEY))
     } catch (error) {
       ctx.log(`versión: no pude leer «${UPDATE_KEY}»: ${describeError(error)}`)
     }
-    publish()
-    // Una consulta de hace menos de un día vale; una fecha futura (reloj cambiado) no.
-    const age = Date.now() - state.checkedAt
-    let wait = state.checkedAt > 0 && age >= 0 && age < versionTiming.dayMs ? versionTiming.dayMs - age : 0
     for (;;) {
-      if (wait > 0) await sleep(wait)
-      wait = await tick()
+      await tick()
+      await sleep(versionTiming.readMs)
     }
   }
   void loop().catch((error: unknown) => ctx.log(`versión: dejé de comprobar: ${describeError(error)}`))
 
   ctx.on('updateDismissed', ({ latest }) => {
-    state = { ...state, dismissed: latest }
+    stored = { dismissed: latest }
     save()
   })
 
@@ -188,7 +154,7 @@ export function registerVersionCheck(ctx: KitContext, { run, workspaceId, fromPa
   ctx.panels.handle('update.mute', () =>
     fromPanel('update.mute', async () => {
       const message = await run('omk update --notify off', MUTE_COMMAND)
-      if (state.info !== null) state = { ...state, dismissed: state.info.latest }
+      if (known !== null) stored = { dismissed: known.latest }
       save()
       publish()
       return message
