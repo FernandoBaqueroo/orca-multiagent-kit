@@ -13,7 +13,9 @@ const CONTEXT_LINE_MAX = 200
 const PLAN_BYTES_MAX = 64 * 1024
 const REPLY_MAX = 2000
 const DETAIL_MAX = 120
-const KIND_ORDER: Record<NoticeItem['kind'], number> = { plan: 0, blocked: 1, waiting: 2 }
+const KIND_ORDER: Record<NoticeItem['kind'], number> = { plan: 0, blocked: 1, waiting: 2, update: 3 }
+// El aviso de versión nueva es único: no depende de ningún agente ni terminal.
+const UPDATE_ID = 'update'
 
 // Un aviso y lo que el panel no ve: el terminal o el run de Orca al que se responde, su workspace
 // y su run del kit.
@@ -229,6 +231,34 @@ export function registerNotices(ctx: KitContext): void {
     })
   }
 
+  // La comprobación diaria de versión pone la tarjeta o, si ya no hay versión nueva que avisar, la quita.
+  ctx.on('update', ({ info, at }) => {
+    if (info === null) {
+      remove(UPDATE_ID)
+      return
+    }
+    entries.set(UPDATE_ID, {
+      item: {
+        id: UPDATE_ID,
+        kind: 'update',
+        title: `Hay una versión nueva del kit: ${info.latest} (tienes ${info.current})`,
+        agent: null,
+        workspace: null,
+        unit: null,
+        since: at,
+        context: [],
+        canReply: false,
+        via: null,
+        plan: null,
+        update: info
+      },
+      terminalId: null,
+      workspaceId: null,
+      run: null,
+      orcaRun: null
+    })
+    publish()
+  })
   ctx.on('agent', onAgent)
   ctx.on('tool', onTool)
   ctx.on('workspaceRemoved', ({ workspaceId }) => {
@@ -281,7 +311,11 @@ export function registerNotices(ctx: KitContext): void {
     const id: unknown = input?.id
     const entry = typeof id === 'string' ? entries.get(id) : undefined
     if (!entry) throw invalidParams('ese aviso ya no existe')
-    if (entry.item.kind !== 'plan') dismissed.set(entry.item.id, entry.item.kind)
+    if (entry.item.kind === 'update') {
+      if (entry.item.update) ctx.emit('updateDismissed', { latest: entry.item.update.latest })
+    } else if (entry.item.kind !== 'plan') {
+      dismissed.set(entry.item.id, entry.item.kind)
+    }
     remove(entry.item.id)
     return { message: `Descartado: ${entry.item.title}.` }
   })
