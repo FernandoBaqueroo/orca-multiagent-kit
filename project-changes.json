@@ -1,0 +1,11 @@
+{
+  "$comment": "Qué versiones del kit exigen tocar los proyectos. omk update solo escribe en un proyecto si alguna versión posterior a su sello (<!-- omk:project vX.Y.Z --> en el bloque del kit de AGENTS.md) y hasta la de este kit declara cambios. Una versión sin cambios: \"changes\": \"none\". Con cambios: una lista de { op, file, ai, note }, con op = block (regenerar el bloque de AGENTS.md y CLAUDE.md), create (crear ficheros que falten), sync (poner al día una plantilla: ORCHESTRATION.md o STACK.md), hooks (los de .claude/settings.json) o manual (nada automático), y ai = true si hace falta la IA (kit-init). \"unreleased\" es lo de la versión sin publicar: al publicarla se renombra a su versión (CONTRIBUTING.md, Versionado). scripts/check.sh exige una entrada para la versión de VERSION.",
+  "versions": {
+    "1.9.1": { "changes": "none" },
+    "unreleased": {
+      "changes": [
+        { "op": "block", "file": "AGENTS.md", "ai": false, "note": "el bloque del kit lleva el sello de versión (omk:project)" }
+      ]
+    }
+  }
+}

@@ -44,9 +44,10 @@ ${bold('Comandos')}
   ${lime('adopt')}    <carpeta-skill>              Comparte una skill externa con todos los agentes
   ${lime('backups')}                               Lista las copias de seguridad
   ${lime('restore')}  <fecha>                      Deshace una instalación (fecha de "omk backups")
-  ${lime('update')}   [--yes] [--offline]          Lo actualiza todo: el kit, ~/.agents, el proyecto de esta carpeta y el plugin de Orca
-           [--no-project] [--no-plugin] [--no-hooks] [--dry-run] [--force]
+  ${lime('update')}   [--yes] [--offline]          Lo actualiza todo: el kit, ~/.agents, todos tus proyectos registrados y el plugin de Orca
+           [--here|--project <ruta>] [--no-project] [--no-plugin] [--no-hooks] [--dry-run] [--force]
            [--check [--json]] [--notify on|off]  Solo el aviso de versión nueva (una consulta al día), sin actualizar
+  ${lime('projects')} [list|add|remove|scan]       Los proyectos del kit que omk update pone al día (omk projects --help)
   ${lime('where')}                                 Muestra dónde está cada cosa
   ${lime('version')}                               Muestra la versión
   ${lime('help')}                                  Esta ayuda
@@ -58,7 +59,10 @@ ${bold('Agentes')}  claude · antigravity · codex · copilot · cursor · devin
 
 ${bold('Ejemplos')}
   npx orca-multiagent-kit setup ${dim('instalar todo de una vez; pregunta antes de aprobar el plugin')}
-  omk update                    ${dim('actualizar todo de una vez: kit, ~/.agents, el proyecto de esta carpeta y el plugin')}
+  omk update                    ${dim('actualizar todo de una vez: kit, ~/.agents, todos tus proyectos registrados y el plugin')}
+  omk update --dry-run          ${dim('enseña qué cambiaría en cada proyecto, sin escribir nada')}
+  omk projects scan ~/Dev       ${dim('busca proyectos del kit y los registra (pide tu «sí»)')}
+  omk projects add --branch main ${dim('registra la carpeta actual con su rama preferida')}
   omk install --dry-run
   omk init ~/Dev/mi-app
   omk team set --provider claude --provider codex --role casandra=codex
@@ -129,12 +133,16 @@ instalación). Se deshacen con omk restore <fecha>.`,
 Deshace una instalación desde su copia de seguridad (la fecha, AAAAMMDD-HHMMSS, sale en omk backups).`,
   update: `Uso: omk update [opciones]
 
-Lo actualiza todo: el kit (npm, o el ejecutable, que se descarga a sí mismo), ~/.agents, el proyecto de
-la carpeta actual, los hooks de reparto y el plugin de Orca.
+Lo actualiza todo: el kit (npm, o el ejecutable, que se descarga a sí mismo), ~/.agents (una vez), todos
+los proyectos registrados (omk projects) y la carpeta actual si es del kit, los hooks de reparto y el
+plugin de Orca. Un proyecto solo se toca si alguna versión entre su sello y esta exige cambios
+(project-changes.json); no hace commits ni push en ellos. Pide tu «sí» salvo que solo toque la carpeta actual.
   --offline         Sin descargar nada: reaplica esta versión
   --force           Descarga la última versión aunque ya la tengas
-  --yes, -y         Aprueba el plugin sin preguntar (no los valores de consumo)
-  --no-project      No pone al día el proyecto de la carpeta actual
+  --yes, -y         Aprueba el plugin y la actualización de varios proyectos sin preguntar (no los valores de consumo)
+  --here            Solo el proyecto de la carpeta actual (como antes de omk projects)
+  --project <ruta>  Solo el proyecto de esa ruta
+  --no-project      No toca ningún proyecto
   --no-plugin       Sin el plugin de Orca
   --no-hooks        Sin los hooks de reparto de Claude Code
 ${INSTALL_OPTIONS}
@@ -154,7 +162,7 @@ Muestra dónde está cada cosa: el kit, ~/.agents, el núcleo, las reglas, las s
 Muestra la versión del kit.`,
   help: HELP,
 };
-const MODULE_HELP = { team: './team', budget: './budget', run: './run', usage: './usage' };
+const MODULE_HELP = { team: './team', budget: './budget', run: './run', usage: './usage', projects: './projects' };
 
 /** La ayuda de un comando (o de su alias), o undefined si el comando no existe. */
 function commandHelp(name) {
@@ -341,7 +349,7 @@ else switch (cmd) {
     if (installed && upgrade.newer(VERSION, installed) && !noProject && upgrade.kitProject(process.cwd())) {
       console.log(`${lime('›')} ~/.agents tiene la v${installed} y este omk es la v${VERSION}: actualizo también este proyecto (como omk update)`);
       finish(upgrade.update({
-        kit: KIT, version: VERSION, args: ['--offline', ...rest], installer, standalone: STANDALONE, agentsHome: AGENTS_HOME,
+        kit: KIT, version: VERSION, args: ['--offline', '--here', ...rest], installer, standalone: STANDALONE, agentsHome: AGENTS_HOME,
       }));
       break;
     }
@@ -359,11 +367,16 @@ else switch (cmd) {
   case 'init': {
     const target = path.resolve(rest[0] || process.cwd());
     if (!fs.existsSync(target)) die(`no existe la carpeta ${target}`);
+    // Un enlace en lo que el instalador escribe llevaría fuera del proyecto (también los junction de Windows, que bash no ve).
+    const linked = require('./projects').linkProblem(target);
+    if (linked) die(`parado: enlace (${linked}). No escribo en ${target}`);
     // Un .claude/settings.json que ya existía no lo pisa el instalador: se le añaden los hooks de reparto.
     finish(installer(['--project-only', target, ...rest.slice(1).filter((a) => a !== '--no-hooks')]).then((code) => {
       if (code !== 0) return code;
       const { applyHooks } = require('./hooks');
       const dryRun = rest.includes('--dry-run');
+      // Lo que se inicializa queda registrado: omk update lo pondrá al día con los demás proyectos.
+      if (!dryRun) require('./projects').register(AGENTS_HOME, target, VERSION);
       return applyHooks({ kit: KIT, agentsHome: AGENTS_HOME, project: target, global: false, dryRun, skip: rest.includes('--no-hooks') }) ? 0 : 1;
     }));
     break;
@@ -407,6 +420,14 @@ else switch (cmd) {
     finish(require('./update').update({
       kit: KIT, version: VERSION, args: rest, installer, standalone: STANDALONE, agentsHome: AGENTS_HOME,
     }));
+    break;
+
+  case 'projects':
+    // exitCode y no exit(): deja terminar de escribir la salida cuando va a una tubería.
+    require('./projects').main(rest, { agentsHome: AGENTS_HOME, version: VERSION }).then((code) => { process.exitCode = code; }, (e) => {
+      process.stderr.write(`omk: ${e.message}\n`);
+      process.exitCode = 1;
+    });
     break;
 
   case 'gate':
