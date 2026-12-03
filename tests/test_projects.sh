@@ -21,6 +21,7 @@ export NO_COLOR=1
 H="$W/home"; mkdir -p "$H/.claude"
 REG="$H/.agents/projects.json"
 OUT="$W/out.txt"
+# shellcheck disable=SC2034  # se usa dentro de eval (check)
 VER="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 
 # omk <argumentos> en la carpeta $CWD (por defecto $W). En Windows, Node toma la carpeta del usuario de USERPROFILE.
