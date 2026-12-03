@@ -5,6 +5,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-03
+
+Plugin de Orca v0.10.0 (tarjeta de versión nueva del kit en *Avisos*).
+
 ### Añadido
 - **Aviso de versión nueva: `omk update --check [--json]` y `omk update --notify off|on`.** `--check` consulta la última versión publicada por HTTPS directo al registry de npm (`/orca-multiagent-kit/latest`; la release de GitHub si es el ejecutable autónomo), sin npm ni shell, como mucho una vez al día y con 6 s de tiempo máximo; la guarda en `~/.agents/state/update.json` (`AGENT_KIT_HOME`), con un cerrojo para que varias sesiones a la vez no consulten todas, y dice «Orca Multiagent Kit X disponible (tienes Y): omk update» solo si hay una más nueva; sin red, con un error o con el tiempo agotado sale con 0 y sin texto. `--json` da `{ok, current, latest, newer, checkedAt, notify}` para el plugin. `--notify off` apaga la consulta y el aviso y quita el hook SessionStart de `~/.claude/settings.json` (`omk update` no lo vuelve a poner); `--notify on` lo restaura. Pruebas en `tests/test_notice.sh`, con un registry simulado, un `npm`, un `npm.cmd` y un `.npmrc` hostiles en la carpeta de trabajo, y la caché acotada a 4 KB.
 - **Hook `SessionStart` en la configuración global de Claude Code** (`startup|resume`, 10 s): ejecuta el lanzador autónomo `~/.agents/hooks/omk-notice.cjs` (copiado por `install.sh` con la puerta de reparto, así que no depende de dónde esté el kit) y Claude Code añade su salida al contexto, con la petición de decírselo a la persona. Se fusiona con la marca del kit sin tocar los hooks del usuario; `--no-hooks` u `OMK_NO_HOOKS=1` lo omiten.
@@ -272,7 +276,8 @@ Primera versión de **Orca Multiagent Kit**. Une CSR (Claude Session Rules, de [
 ### Eliminado
 - Copias duplicadas de reglas y skills `csr-*` dentro de cada agente, y el plugin `claude-session-rules` de Antigravity.
 
-[Unreleased]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.8.2...v1.9.0
 [1.8.2]: https://github.com/FernandoBaqueroo/orca-multiagent-kit/compare/v1.8.1...v1.8.2

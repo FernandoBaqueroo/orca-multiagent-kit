@@ -53,7 +53,7 @@ check "add dos veces no duplica"                      'omk projects add "$W/a" &
 check "add de una carpeta que no es del kit falla"    '! omk projects add "$W/plano" && said "no es un proyecto preparado con el kit" && [ "$(count)" = 2 ]'
 check "add de una ruta que no existe falla"           '! omk projects add "$W/no-existe" && said "no existe la carpeta" && [ "$(count)" = 2 ]'
 check "cada entrada guarda ruta, nombre, versión y rama, y nada más" 'node -e '"'"'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const e=r.projects[0];const k=Object.keys(e).sort().join();process.exit(r.version===1&&k==="branch,name,path,version"&&e.name==="a"&&e.version==="1.9.1"&&e.branch===""&&require("path").isAbsolute(e.path)?0:1)'"'"' "$(wpath "$REG")"'
-check "list enseña ruta, versión y si existe"         'omk projects list && grep -Eq "[/\\]a  v1\.9\.1  existe" "$OUT" && grep -Eq "[/\\]b  v1\.9\.1  existe" "$OUT"'
+check "list enseña ruta, versión y si existe"         'omk projects list && grep -Eq "[/\\]a  v1\.9\.1  existe" "$OUT" && grep -Eq "[/\\]b  v$(tr -d "[:space:]" < "$ROOT/VERSION" | sed "s/[.]/[.]/g")  existe" "$OUT"'
 rm -rf "$W/b"
 check "una ruta que ya no existe se avisa y no se borra sola" 'omk projects && said "no existe" && said "omk projects remove" && registered "$W/b"'
 check "remove la quita del registro"                  'omk projects remove "$W/b" && said "Quitado del registro" && ! registered "$W/b" && [ "$(count)" = 1 ]'
