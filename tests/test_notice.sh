@@ -115,6 +115,7 @@ SET="$H/.claude/settings.json"
 rm -f "$SET"; fresh
 # shellcheck disable=SC2016  # el $ es de JavaScript
 session_hooks() { node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const all=(j.hooks.SessionStart||[]).flatMap((e)=>(e.hooks||[]).map((h)=>({matcher:e.matcher,...h})));const kit=all.filter((h)=>String(h.command).includes("[Orca Multiagent Kit]"));console.log("kit="+kit.length+" otros="+(all.length-kit.length))' "$(wpath "$1")"; }
+# shellcheck disable=SC2120  # sus argumentos se pasan dentro de eval (check)
 omk_update() { HOME="$H" USERPROFILE="$(wpath "$H")" AGENT_KIT_HOME="$(wpath "$AH")" PATH="$FAKE:$PATH" "$NODE" "$ROOT/bin/omk.js" update --offline --no-project --no-plugin --agents claude "$@" </dev/null >"$OUT" 2>&1; }
 check "omk update pone el hook SessionStart en la configuración global" 'omk_update && [ "$(session_hooks "$SET")" = "kit=1 otros=0" ]'
 # shellcheck disable=SC2016  # el $ es de JavaScript
