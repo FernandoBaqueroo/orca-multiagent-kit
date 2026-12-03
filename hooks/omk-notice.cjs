@@ -107,7 +107,7 @@ function isFresh(checkedAt, now) {
  * fichero (`wx`) consulta; los demás usan lo guardado. Un cerrojo de más de 30 s es de una consulta que
  * murió y se retoma. Devuelve la función que lo suelta, o `null` si lo tiene otro.
  */
-function takeLock(agentsHome, now) {
+function takeLock(agentsHome) {
   const lock = `${stateFile(agentsHome)}.lock`;
   try {
     fs.mkdirSync(path.dirname(lock), { recursive: true });
@@ -123,12 +123,13 @@ function takeLock(agentsHome, now) {
       if (e.code !== 'EEXIST') return () => {};
       let age = 0;
       try {
-        age = now - fs.statSync(lock).mtimeMs;
+        age = Date.now() - fs.statSync(lock).mtimeMs;
       } catch {
         // Lo soltaron entre medias: se reintenta.
         continue;
       }
-      if (age >= 0 && age < LOCK_MS) return null;
+      // Otra sesión pudo crearlo un instante después de que esta empezara: una edad algo negativa también es reciente.
+      if (Math.abs(age) < LOCK_MS) return null;
       fs.rmSync(lock, { force: true });
     }
   }
@@ -198,7 +199,7 @@ const hookLine = (latest, current) => `Orca Multiagent Kit ${latest} disponible 
 async function check({ version, agentsHome, json = false, hook = false, out, now = Date.now(), fetchLatest = registryLatest }) {
   let state = readState(agentsHome);
   if (state.notify && !isFresh(state.checkedAt, now)) {
-    const release = takeLock(agentsHome, now);
+    const release = takeLock(agentsHome);
     if (release) {
       try {
         // Otra sesión pudo consultar mientras tanto.
