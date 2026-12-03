@@ -48,11 +48,14 @@ export type PlanCard = {
   orcaRun: string | null
 }
 
+/** La versión nueva del kit que avisa `omk update --check --json`: la instalada y la última publicada. */
+export type UpdateInfo = { current: string; latest: string }
+
 /**
  * Algo que espera a la persona: un plan de rondas por confirmar, un agente bloqueado (pide permiso
- * o una respuesta) o uno que espera instrucciones.
+ * o una respuesta), uno que espera instrucciones o una versión nueva del kit.
  */
-export type NoticeKind = 'plan' | 'blocked' | 'waiting'
+export type NoticeKind = 'plan' | 'blocked' | 'waiting' | 'update'
 
 export type NoticeItem = {
   /** Clave del aviso en el worker: el panel la devuelve para responder o descartarlo. */
@@ -75,6 +78,8 @@ export type NoticeItem = {
    */
   via: 'terminal' | 'run' | null
   plan: PlanCard | null
+  /** Solo en un aviso `update`: qué versión hay y cuál se tiene. Ausente en los demás. */
+  update?: UpdateInfo | null
 }
 
 export type WorktreeAgent = {
@@ -215,8 +220,13 @@ declare module 'orca' {
      * la persona. Una sola línea; el worker la limpia y la acota.
      */
     'notices.reply': { input: { id: string; text: string }; output: Message }
-    /** Quita un aviso de la lista sin responderlo. */
+    /**
+     * Quita un aviso de la lista sin responderlo. El de la versión nueva no vuelve hasta que salga
+     * una versión distinta de la descartada.
+     */
     'notices.dismiss': { input: { id: string }; output: Message }
+    /** «No avisar más» de la tarjeta de versión nueva: lanza `omk update --notify off` y la quita. */
+    'update.mute': { output: Message }
     /** Los worktrees de la orquestación con sus agentes, agrupados por run. */
     'worktrees.list': { output: { groups: WorktreeGroup[] } }
     /** Muestra un worktree en Orca. */

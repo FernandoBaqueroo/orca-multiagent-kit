@@ -1,5 +1,6 @@
-// Pestaña Avisos: planes de rondas por confirmar y agentes que esperan a la persona, con la
-// respuesta que se les escribe en su terminal (`notices.*` en src/protocol.ts).
+// Pestaña Avisos: planes de rondas por confirmar, agentes que esperan a la persona (con la
+// respuesta que se les escribe en su terminal) y la versión nueva del kit (`notices.*` y
+// `update.mute` en src/protocol.ts).
 import {
   atom,
   Badge,
@@ -41,7 +42,8 @@ const RESOURCE_TONE: Record<string, Tone> = { inline: 'neutral', worker: 'succes
 const BLOCKED_BADGE: Record<NoticeItem['kind'], { tone: Tone; text: string }> = {
   plan: { tone: 'accent', text: 'plan por confirmar' },
   blocked: { tone: 'warning', text: 'necesita tu permiso' },
-  waiting: { tone: 'accent', text: 'espera instrucciones' }
+  waiting: { tone: 'accent', text: 'espera instrucciones' },
+  update: { tone: 'accent', text: 'versión nueva' }
 }
 
 /** «Avisos» con cuántos esperan, para la etiqueta de su pestaña. */
@@ -77,6 +79,13 @@ async function reply(id: string, text: string): Promise<void> {
 
 const dismiss = (id: string) => ask('dismiss', () => plugin.request('notices.dismiss', { id }))
 const openAgent = (id: string) => ask('open', () => plugin.request('agents.open', { id }))
+
+// «Actualizar» lanza `omk update` como la acción de siempre (se sigue en su tarjeta) y, si arrancó, quita el aviso.
+async function updateKit(id: string): Promise<void> {
+  const started = await ask('update', () => plugin.request('kit.run', { action: 'update' }), { tracked: true })
+  if (started) await dismiss(id)
+}
+const muteUpdates = () => ask('mute', () => plugin.request('update.mute'))
 
 // Por dónde va la respuesta, cuando no es su terminal.
 function ReplyHint({ notice }: { notice: NoticeItem }) {
@@ -199,6 +208,35 @@ function PlanNotice({ notice, plan }: { notice: NoticeItem; plan: PlanCard }) {
   )
 }
 
+// La versión nueva del kit: la misma tarjeta que los demás avisos, sin respuesta que escribir.
+function UpdateNotice({ notice }: { notice: NoticeItem }) {
+  const working = read(busy) !== null
+  const badge = BLOCKED_BADGE.update
+  return (
+    <Card title={notice.title}>
+      <Stack gap="sm">
+        <Row gap="xs" align="center" wrap>
+          <Badge tone={badge.tone}>{badge.text}</Badge>
+          <Text muted size="xs">
+            desde <RelativeTime at={notice.since} />
+          </Text>
+        </Row>
+        <Row gap="xs" wrap>
+          <Button icon="download" disabled={working} onPress={() => updateKit(notice.id)}>
+            Actualizar
+          </Button>
+          <Button variant="outline" icon="close" disabled={working} onPress={muteUpdates}>
+            No avisar más
+          </Button>
+          <Button variant="ghost" size="sm" disabled={working} onPress={() => dismiss(notice.id)}>
+            Descartar
+          </Button>
+        </Row>
+      </Stack>
+    </Card>
+  )
+}
+
 function AgentNotice({ notice }: { notice: NoticeItem }) {
   const working = read(busy) !== null
   const text = draftOf(notice.id)
@@ -267,7 +305,13 @@ export function Notices() {
   return (
     <Stack gap="md">
       {items.map((notice) =>
-        notice.plan ? <PlanNotice notice={notice} plan={notice.plan} /> : <AgentNotice notice={notice} />
+        notice.plan ? (
+          <PlanNotice notice={notice} plan={notice.plan} />
+        ) : notice.kind === 'update' ? (
+          <UpdateNotice notice={notice} />
+        ) : (
+          <AgentNotice notice={notice} />
+        )
       )}
     </Stack>
   )

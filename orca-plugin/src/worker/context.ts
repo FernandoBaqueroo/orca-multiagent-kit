@@ -3,7 +3,7 @@
 // pestaña (src/worker/notices.ts, worktrees.ts, history.ts) se registra con `register(ctx)`.
 import type { JsonValue, OrcaWorkerApi } from 'orca/worker'
 import type { Notice, TrackedAgent, UnitInfo, WorkspaceIndex } from '../kit.ts'
-import type { Tone } from '../protocol.ts'
+import type { Tone, UpdateInfo } from '../protocol.ts'
 import type { KitSystem } from './system.ts'
 
 /** Lo que los hooks enseñan de un terminal antes, o además, de sus cambios de estado. */
@@ -32,6 +32,10 @@ export type KitEvents = {
   workspaceRemoved: { workspaceId: string; at: number }
   /** Terminaron todas las unidades lanzadas de un run del kit (el aviso de `trackRun`). */
   runDone: { run: string; notice: Notice; at: number }
+  /** La comprobación diaria de versión (src/worker/version.ts): hay una versión nueva que avisar, o `null` si ya no. */
+  update: { info: UpdateInfo | null; at: number }
+  /** La persona descartó el aviso de esa versión nueva: no vuelve hasta que salga otra. */
+  updateDismissed: { latest: string }
   /** La persona hizo algo desde el panel que conviene dejar en el historial. */
   action: {
     kind: 'kit' | 'orchestrate' | 'reply' | 'model' | 'autonomy' | 'plan'
