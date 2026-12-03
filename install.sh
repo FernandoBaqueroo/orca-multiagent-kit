@@ -474,6 +474,16 @@ fi
 # ------------------------------------------------------------------ proyecto
 if [ -n "$PROJECT" ]; then
   [ -d "$PROJECT" ] || { echo "No existe la ruta de proyecto: $PROJECT" >&2; exit 1; }
+  # El instalador escribe en estos ficheros con cat >, cp y >>: a través de un enlace acabaría en otro sitio (AGENTS.md -> ~/.bashrc).
+  for rel in AGENTS.md CLAUDE.md STACK.md ORCHESTRATION.md orca.yaml .worktreeinclude .gitignore .claude .claude/settings.json .specify .specify/extensions.yml; do
+    if [ -L "$PROJECT/$rel" ]; then echo "parado: enlace: $rel es un enlace; no escribo en $(short "$PROJECT")" >&2; exit 1; fi
+  done
+  PROOT="$(cd -P "$PROJECT" && pwd -P)" || PROOT=""
+  for rel in .claude .specify; do
+    [ -d "$PROJECT/$rel" ] || continue
+    PREAL="$(cd -P "$PROJECT/$rel" 2>/dev/null && pwd -P)" || PREAL=""
+    case "$PREAL" in "$PROOT"/*) ;; *) echo "parado: enlace: $rel sale del proyecto; no escribo en $(short "$PROJECT")" >&2; exit 1 ;; esac
+  done
   PNAME="$(basename "$PROJECT")"
   [ "$PROJECT_ONLY" -eq 1 ] && title "Orca Multiagent Kit v${VERSION}" "proyecto $(short "$PROJECT")$([ "$DRY" -eq 1 ] && echo ' · simulación')"
   phase "Proyecto $PNAME"

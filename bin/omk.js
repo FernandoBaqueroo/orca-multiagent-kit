@@ -61,6 +61,7 @@ ${bold('Ejemplos')}
   omk update                    ${dim('actualizar todo de una vez: kit, ~/.agents, todos tus proyectos registrados y el plugin')}
   omk update --dry-run          ${dim('enseña qué cambiaría en cada proyecto, sin escribir nada')}
   omk projects scan ~/Dev       ${dim('busca proyectos del kit y los registra (pide tu «sí»)')}
+  omk projects add --branch main ${dim('registra la carpeta actual con su rama preferida')}
   omk install --dry-run
   omk init ~/Dev/mi-app
   omk team set --provider claude --provider codex --role casandra=codex
@@ -134,7 +135,7 @@ Deshace una instalación desde su copia de seguridad (la fecha, AAAAMMDD-HHMMSS,
 Lo actualiza todo: el kit (npm, o el ejecutable, que se descarga a sí mismo), ~/.agents (una vez), todos
 los proyectos registrados (omk projects) y la carpeta actual si es del kit, los hooks de reparto y el
 plugin de Orca. Un proyecto solo se toca si alguna versión entre su sello y esta exige cambios
-(project-changes.json); no hace commits ni push en ellos. Con varios proyectos enseña el plan y pide tu «sí».
+(project-changes.json); no hace commits ni push en ellos. Pide tu «sí» salvo que solo toque la carpeta actual.
   --offline         Sin descargar nada: reaplica esta versión
   --force           Descarga la última versión aunque ya la tengas
   --yes, -y         Aprueba el plugin y la actualización de varios proyectos sin preguntar (no los valores de consumo)
@@ -357,6 +358,9 @@ else switch (cmd) {
   case 'init': {
     const target = path.resolve(rest[0] || process.cwd());
     if (!fs.existsSync(target)) die(`no existe la carpeta ${target}`);
+    // Un enlace en lo que el instalador escribe llevaría fuera del proyecto (también los junction de Windows, que bash no ve).
+    const linked = require('./projects').linkProblem(target);
+    if (linked) die(`parado: enlace (${linked}). No escribo en ${target}`);
     // Un .claude/settings.json que ya existía no lo pisa el instalador: se le añaden los hooks de reparto.
     finish(installer(['--project-only', target, ...rest.slice(1).filter((a) => a !== '--no-hooks')]).then((code) => {
       if (code !== 0) return code;
@@ -406,8 +410,7 @@ else switch (cmd) {
   case 'projects':
     // exitCode y no exit(): deja terminar de escribir la salida cuando va a una tubería.
     require('./projects').main(rest, { agentsHome: AGENTS_HOME, version: VERSION }).then((code) => { process.exitCode = code; }, (e) => {
-      process.stderr.write(`omk: ${e.message}
-`);
+      process.stderr.write(`omk: ${e.message}\n`);
       process.exitCode = 1;
     });
     break;

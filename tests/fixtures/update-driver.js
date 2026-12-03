@@ -11,6 +11,8 @@ const { update } = require('../../bin/update');
 const [kit, version, agentsHome, ...args] = process.argv.slice(2);
 const installScript = path.resolve(__dirname, '..', '..', 'install.sh');
 const installer = (installArgs) => new Promise((resolve) => {
+  // UPDATE_DRIVER_FAIL_PROJECT=<código>: el instalador de proyecto (--project-only) falla con ese código, para probar un fallo a medias.
+  if (process.env.UPDATE_DRIVER_FAIL_PROJECT && installArgs[0] === '--project-only') { resolve(Number(process.env.UPDATE_DRIVER_FAIL_PROJECT)); return; }
   const child = spawn(process.env.OMK_BASH || 'bash', [installScript, ...installArgs], { stdio: 'inherit', env: process.env });
   child.on('close', (code) => resolve(code === null ? 1 : code));
 });

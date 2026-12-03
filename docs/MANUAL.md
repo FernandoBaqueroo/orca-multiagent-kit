@@ -118,12 +118,14 @@ El kit apunta en `~/.agents/projects.json` (o `$AGENT_KIT_HOME/projects.json`) l
 
 | Comando | Qué hace |
 |---|---|
-| `omk projects` (o `list`) | Ruta, versión aplicada y si la carpeta existe |
-| `omk projects add [ruta]` | Registra un proyecto del kit (por defecto, la carpeta actual) |
+| `omk projects` (o `list`) | Ruta, versión aplicada, rama preferida y si la carpeta existe |
+| `omk projects add [ruta] [--branch rama]` | Registra un proyecto del kit (por defecto, la carpeta actual). Con `--branch` guarda su rama preferida (la que usa la skill de actualización); si el proyecto ya estaba, solo la actualiza. La rama no lleva espacios ni caracteres de control y sigue el formato de `git check-ref-format` |
 | `omk projects remove <ruta>` | Lo quita del registro; la carpeta no se toca |
 | `omk projects scan <carpeta> [--depth N] [--yes]` | Busca proyectos del kit (mismo criterio que `omk update`) hasta N niveles (3 por defecto, máximo 8), sin seguir enlaces ni entrar en `node_modules` ni `.git`, y pregunta antes de registrarlos |
 
 `omk init` y `omk update` registran solos la carpeta donde se ejecutan. Si una carpeta registrada ya no existe, `omk update` lo dice (`no encontrado`) y propone `omk projects remove`, pero no la quita solo.
+
+**El registro es de confianza limitada.** Al leerlo, cada ruta se normaliza y las repetidas quedan en una. Una entrada con una ruta que no es absoluta, que es la raíz de una unidad, de red (`\\servidor\…`) o de dispositivo (`\\.\`, `\\?\`), con caracteres de control o desmesurada se salta con un aviso; el resto del registro sigue valiendo. Lo que se imprime de una ruta sale sin caracteres de control, y la sugerencia `omk projects remove 'ruta'` va entre comillas simples. `AGENTS.md` solo cuenta si es un fichero normal (no un enlace) de hasta 1 MiB, y `omk projects scan` para tras 20 000 carpetas visitadas y lo avisa. Dos `omk` a la vez no se pisan: el registro se escribe con un cerrojo (`projects.json.lock`) y, si uno murió y lo dejó, se retira pasados 30 s.
 
 ```
 $ omk projects
@@ -132,10 +134,15 @@ $ omk projects
   ✓ ~/dev/tienda  v1.9.1  existe
   ✓ ~/dev/api  v1.9.1  existe
   ✗ ~/dev/blog  v1.9.1  no existe
-      › ~/dev/blog ya no existe: omk projects remove "~/dev/blog"
+      › ~/dev/blog ya no existe: omk projects remove '~/dev/blog'
 ```
 
-**`omk update` sobre todos.** Actualiza lo global una vez y recorre los proyectos. Con varios proyectos enseña el plan y pide tu «sí» (`--yes` lo da de antemano; sin terminal y sin `--yes` solo pone al día lo global y sale con error). `--dry-run` enseña lo que cambiaría en cada proyecto sin escribir nada. Cada proyecto acaba en una de estas líneas: `nada que hacer`, `actualizado (n ficheros)`, `necesita IA: kit-init` o `no encontrado`; el resumen final dice «N proyectos no necesitan nada, M sí».
+**`omk update` sobre todos.** Actualiza lo global una vez y recorre los proyectos. Siempre que el objetivo no sea solo la carpeta actual (aunque haya un único proyecto registrado) enseña el plan y pide tu «sí» (`--yes` lo da de antemano; sin terminal y sin `--yes` solo pone al día lo global y sale con error). `--here` y `--project <ruta>` ya nombran lo que quieres tocar y no preguntan. `--dry-run` enseña lo que cambiaría en cada proyecto sin escribir nada. Cada proyecto acaba en una de estas líneas: `nada que hacer`, `actualizado (n ficheros)`, `necesita IA: kit-init` o `no encontrado`; el resumen final dice «N proyectos no necesitan nada, M sí». Un fallo a medias (el instalador del proyecto termina con error) sale como `✗ no se pudo poner al día: <motivo>`, no anota la versión nueva ni el sello y hace que `omk update` termine con error.
+
+**Lo que un proyecto ajeno no puede hacer.** Un proyecto registrado puede venir de un clon que no es de fiar, así que `omk update`:
+- no lanza `git` en ellos: el aviso de «ficheros del kit sin commitear» es solo de la carpeta actual (ahí, con la ruta absoluta de `git` buscada fuera del proyecto, sin `core.fsmonitor` y sin los filtros de `.gitattributes`). Los demás se revisan y se commitean a mano o con la skill `kit-update`, que pregunta;
+- se niega con `parado: enlace` si algún fichero o carpeta que escribe el instalador (`AGENTS.md`, `CLAUDE.md`, `STACK.md`, `ORCHESTRATION.md`, `orca.yaml`, `.worktreeinclude`, `.gitignore`, `.claude`, `.specify` y lo que hay dentro) es un enlace simbólico, un *junction* o tiene enlaces duros, o si su ruta real sale del proyecto. Lo mismo hace `install.sh --project-only` y `omk init`;
+- al seguir con el `omk` recién instalado lo lanza sin shell, con la ruta absoluta de Node y de `omk`, desde `~/.agents` (nunca desde un proyecto) y pasándole la carpeta de partida.
 
 ```
 $ omk update --dry-run
@@ -144,7 +151,7 @@ $ omk update --dry-run
   = tienda  nada que hacer  ~/dev/tienda
   ~ api  se actualizaría (sin sello del kit: actualización completa)  ~/dev/api
   ✗ blog  no encontrado  ~/dev/blog
-      › omk projects remove "~/dev/blog" (no se borra del registro solo)
+      › omk projects remove '~/dev/blog' (no se borra del registro solo)
   …
   · 1 proyecto no necesita nada, 1 sí, 1 no encontrado
 ```
