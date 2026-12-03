@@ -110,9 +110,11 @@ check "si la entrada ya existe, la actualiza"         'omk projects add "$W/r1" 
 check "sin --branch no la toca"                       'omk projects add "$W/r1" && grep -q "\"branch\": \"develop\"" "$REG"'
 check "la ruta puede ir detrás de --branch"           'omk projects add --branch main "$W/r1" && grep -q "\"branch\": \"main\"" "$REG"'
 check "list la enseña"                                'omk projects && said "rama main"'
-for bad in "mala rama" "a..b" "-x" "x.lock" "a//b" "a~b" "a:b" "@" "a@{b" "/a" "a/" "a." ".oculta" $'con\ttab' $'con\x01ctl'; do
+for bad in "mala rama" "a..b" "-x" "x.lock" "a//b" "a~b" "a:b" "@" "a@{b" "/a" "a/" "a." ".oculta" $'con\ttab' $'con\x01ctl' '$(id)' 'a|sh' 'x;id' '`id`' 'a&b' 'a>b' "a'b" 'a"b' 'a$b' 'a*b' 'ñ'; do
   check "rechaza la rama «$(printf '%s' "$bad" | tr -c '[:print:]' '?')»" '! omk projects add "$W/r1" --branch "$bad" && said "--branch pide una rama válida" && grep -q "\"branch\": \"main\"" "$REG"'
 done
+branches_ok() { local b; for b in "$@"; do omk projects add "$W/r1" --branch "$b" || return 1; grep -q "\"branch\": \"$b\"" "$REG" || return 1; done; }
+check "las ramas de siempre valen (feature/x, release/1.0+rc, v2_beta.1)" 'branches_ok feature/mi-rama release/1.0+rc v2_beta.1 main'
 check "--branch sin valor falla"                      '! omk projects add "$W/r1" --branch && said "--branch pide una rama válida"'
 check "una opción desconocida falla"                  '! omk projects add "$W/r1" --rama x && said "opción desconocida"'
 check "una rama no válida a mano en el registro se ignora" 'node -e '"'"'const f=process.argv[1];const r=JSON.parse(require("fs").readFileSync(f,"utf8"));r.projects[0].branch="mala rama";require("fs").writeFileSync(f,JSON.stringify(r))'"'"' "$(wpath "$REG")" && omk projects && ! said "mala rama" && ! said "  rama"'

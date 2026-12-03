@@ -34,9 +34,6 @@ const KIT_PROJECT_FILES = [
   'AGENTS.md', 'CLAUDE.md', 'STACK.md', 'ORCHESTRATION.md', 'orca.yaml', '.worktreeinclude',
   '.claude/settings.json', '.specify/extensions.yml', '.gitignore',
 ];
-// Donde git puede leer atributos de ruta (filter=…) que afectan a esos ficheros.
-const ATTRIBUTE_FILES = ['.gitattributes', '.claude/.gitattributes', '.specify/.gitattributes', '.git/info/attributes'];
-const FILTER_ATTRIBUTE = /(?:^|\s)filter=(\S+)/g;
 
 /**
  * git por su ruta absoluta, buscado en el PATH sin mirar la carpeta actual, la del proyecto ni las
@@ -76,19 +73,29 @@ function findGit(project) {
 }
 
 /**
- * Los argumentos `-c` que anulan los filtros que declaran los atributos del proyecto (un filtro de
- * .gitattributes ejecuta la orden de la configuración del repositorio). null si no se pueden anular.
+ * Los argumentos `-c` que anulan TODOS los filtros que conoce la configuración de git (la del repositorio, la
+ * global y la del sistema): un atributo `filter=` puede venir de .gitattributes, de <gitdir>/info/attributes
+ * (también cuando .git es un fichero, como en un worktree) o de un atributo de otro sitio, y ejecuta la orden
+ * que dice la configuración. Sin esa orden no hay nada que ejecutar. null si no se puede saber (git falla o un
+ * nombre no es seguro).
  */
-function filterOverrides(project) {
+function filterOverrides(git, project) {
+  const res = spawnSync(git, ['--no-optional-locks', 'config', '--name-only', '--get-regexp', '^filter\\.'], {
+    cwd: project, encoding: 'utf8', windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  });
+  if (res.error) return null;
+  if (res.status === 1) return [];
+  if (res.status !== 0) return null;
+  const names = new Set();
+  for (const key of res.stdout.split('\n').map((line) => line.trim()).filter(Boolean)) {
+    const found = key.match(/^filter\.(.+)\.[^.]+$/);
+    if (!found || !/^[A-Za-z0-9_.-]{1,64}$/.test(found[1])) return null;
+    names.add(found[1]);
+  }
   const args = [];
-  for (const rel of ATTRIBUTE_FILES) {
-    const text = projects.readSmall(path.join(project, rel));
-    if (text === null) continue;
-    for (const [, name] of text.matchAll(FILTER_ATTRIBUTE)) {
-      if (!/^[A-Za-z0-9_.-]{1,64}$/.test(name)) return null;
-      for (const key of ['clean', 'smudge', 'process']) args.push('-c', `filter.${name}.${key}=`);
-      args.push('-c', `filter.${name}.required=false`);
-    }
+  for (const name of names) {
+    for (const key of ['clean', 'smudge', 'process']) args.push('-c', `filter.${name}.${key}=`);
+    args.push('-c', `filter.${name}.required=false`);
   }
   return args;
 }
@@ -102,10 +109,11 @@ function filterOverrides(project) {
  */
 function uncommittedKitFiles(project) {
   const git = findGit(project);
-  const overrides = filterOverrides(project);
-  if (git === null || overrides === null) return [];
+  if (git === null) return [];
+  const overrides = filterOverrides(git, project);
+  if (overrides === null) return [];
   const args = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.attributesFile=', ...overrides,
-    'status', '--porcelain=v1', '-z', '--untracked-files=all', '--', ...KIT_PROJECT_FILES];
+    'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=all', '--', ...KIT_PROJECT_FILES];
   const res = spawnSync(git, args, {
     cwd: project, encoding: 'utf8', windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   });
@@ -414,15 +422,17 @@ async function update({ kit, version, args, installer, standalone, agentsHome, c
   const writes = plans.filter((plan) => plan.state === 'write');
   let good = true;
   let go = true;
-  if (plans.length > 1 || (opts.dryRun && plans.length > 0)) {
-    showProjects('Proyectos', plans, { dryRun: opts.dryRun });
-    if (!manifest) detail('Sin project-changes.json: todos los proyectos reciben la actualización completa.');
-  }
   // Sin --here ni --project, la lista sale del registro: el «sí» se pide siempre que el objetivo no sea solo la carpeta
   // actual (--yes lo da de antemano), aunque haya un único proyecto registrado.
   const onlyHere = plans.length === 1 && targets.here !== null && projects.keyOf(plans[0].project) === projects.keyOf(targets.here);
   const fromRegistry = !opts.here && opts.project === null && !opts.noProject;
-  if (!opts.dryRun && fromRegistry && !onlyHere && writes.length > 0 && !opts.yes) {
+  const mustAsk = !opts.dryRun && fromRegistry && !onlyHere && writes.length > 0 && !opts.yes;
+  // El plan se enseña antes de preguntar, con uno o con varios proyectos.
+  if (plans.length > 1 || mustAsk || (opts.dryRun && plans.length > 0)) {
+    showProjects('Proyectos', plans, { dryRun: opts.dryRun });
+    if (!manifest) detail('Sin project-changes.json: todos los proyectos reciben la actualización completa.');
+  }
+  if (mustAsk) {
     if (process.stdin.isTTY) {
       go = await require('./setup').ask(`  ${sym.todo} ¿Actualizo ${writes.length === 1 ? 'el proyecto' : `los ${writes.length} proyectos`} que lo necesitan? [s/N] `, { timeoutMs: 5 * 60 * 1000 });
       if (!go) detail('No toco los proyectos. Cuando quieras: omk update (con --yes si no hay terminal).');

@@ -311,6 +311,18 @@ check "con el proyecto hostil en el registro (no es la carpeta actual) no se lan
 check "...y lo dice: los demás no se comprueban con git desde aquí" 'said "no se commitean ni se comprueban con git" && ! said "sin commitear"'
 hostile_clean; rm -f "$REG2"
 
+# Un worktree: .git es un fichero y los atributos están en <gitdir>/info/attributes del repositorio principal.
+proj wm 1.9.1
+# shellcheck disable=SC2046  # $(git ls-files): los ficheros del kit no llevan espacios
+( cd "$M/wm" && git init -q && git config user.name prueba && git config user.email prueba@example.com && git config core.autocrlf false \
+  && git add -A && git commit -q -m base && git worktree add -q "$M/ww" -b ww \
+  && printf '* filter=evil\n' >> .git/info/attributes && git config filter.evil.clean "sh $W/clean.sh" \
+  && cd "$M/ww" && node -e 'const fs=require("fs");const t=new Date(Date.now()+86400000);for(const f of process.argv.slice(1))fs.utimesSync(f,t,t)' $(git ls-files) ) >/dev/null 2>&1
+check "control: en el worktree, git status ejecuta el filtro de <gitdir>/info/attributes" '[ -f "$M/ww/.git" ] && (cd "$M/ww" && git status >/dev/null 2>&1; true) && [ -e "$CM" ]'
+hostile_clean
+check "en un worktree se anulan todos los filtros de la configuración: el de info/attributes no se ejecuta" 'multi "$M/ww" 1.10.1 --here && said "ww  actualizado (" && [ ! -e "$CM" ] && said "Ficheros del kit sin commitear"'
+hostile_clean; rm -f "$REG2"
+
 # Enlaces: el instalador no escribe a través de ellos.
 proj sl 1.9.1; printf 'contenido de fuera\n' > "$W/fuera.txt"; rm -f "$M/sl/AGENTS.md"
 if link "$W/fuera.txt" "$M/sl/AGENTS.md" file; then
@@ -358,6 +370,7 @@ rm -f "$REG2"
 proj qa 1.9.1; proj qb 1.9.1; proj qc 1.9.1
 omk2 projects add "$(wpath "$M/qa")" >/dev/null
 check "un único proyecto registrado, y no es la carpeta actual: sin «sí» y sin terminal no se toca" '! multi "$W" 1.10.1 && said "Repite con --yes" && [ "$(seal_of qa)" = 1.9.1 ]'
+check "...y el plan se enseña antes de preguntar, aunque sea uno solo" 'said "Proyectos (1)" && said "qa  se actualizaría"'
 check "...pero --yes lo da"                            'multi "$W" 1.10.1 --yes && [ "$(seal_of qa)" = 1.10.1 ]'
 sed 's/omk:project v1.10.1/omk:project v1.9.1/' "$M/qa/AGENTS.md" > "$W/ag" && cp "$W/ag" "$M/qa/AGENTS.md"
 check "desde su propia carpeta no pregunta (el objetivo es solo la carpeta actual)" 'multi "$M/qa" 1.10.1 && [ "$(seal_of qa)" = 1.10.1 ]'
