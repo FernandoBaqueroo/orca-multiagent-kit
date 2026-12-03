@@ -182,3 +182,68 @@ test('la pestaña dice cuántos avisos esperan', async () => {
   assert.ok(text(view).includes('"label":"Avisos (1)"'))
   clean(view)
 })
+
+const UPDATE: NoticeItem = {
+  id: 'update',
+  kind: 'update',
+  title: 'Hay una versión nueva del kit: 1.10.0 (tienes 1.9.1)',
+  agent: null,
+  workspace: null,
+  unit: null,
+  since: 3000,
+  context: [],
+  canReply: false,
+  via: null,
+  plan: null,
+  update: { current: '1.9.1', latest: '1.10.0' }
+}
+
+test('la versión nueva sale con su texto y tres botones, sin caja de respuesta', async () => {
+  const { view } = await open([UPDATE])
+  assert.match(text(view), /Hay una versión nueva del kit: 1\.10\.0 \(tienes 1\.9\.1\)/)
+  assert.match(text(view), /versión nueva/)
+  for (const label of ['Actualizar', 'No avisar más', 'Descartar']) assert.equal(view.find({ text: label })?.disabled, false)
+  assert.equal(view.find({ text: 'Enviar' }), null)
+  assert.ok(text(view).includes('"label":"Avisos (1)"'))
+  clean(view)
+})
+
+test('«Actualizar» lanza la acción update de siempre y quita el aviso', async () => {
+  const { view, calls } = await open([UPDATE], { 'kit.run': (input: { action: string }) => (calls.push({ name: 'kit.run', input }), { message: 'Ejecutando `omk update`' }) })
+  await view.press({ text: 'Actualizar' })
+  assert.deepEqual(calls, [
+    { name: 'kit.run', input: { action: 'update' } },
+    { name: 'notices.dismiss', input: { id: 'update' } }
+  ])
+  clean(view)
+})
+
+test('si «Actualizar» no se puede lanzar, sale el error y el aviso no se descarta', async () => {
+  const { view, calls } = await open([UPDATE], {
+    'kit.run': () => {
+      throw hostError('unavailable', 'No identifico el workspace activo')
+    }
+  })
+  await view.press({ text: 'Actualizar' })
+  assert.match(text(view), /No identifico el workspace activo/)
+  assert.deepEqual(calls, [])
+  assert.deepEqual(view.errors, [])
+})
+
+test('«No avisar más» pide update.mute y «Descartar» descarta el aviso de la versión', async () => {
+  const { view, calls } = await open([UPDATE], { 'update.mute': () => (calls.push({ name: 'update.mute', input: undefined }), { message: 'Ejecutando `omk update --notify off`' }) })
+  await view.press({ text: 'No avisar más' })
+  await view.press({ text: 'Descartar' })
+  assert.deepEqual(calls, [
+    { name: 'update.mute', input: undefined },
+    { name: 'notices.dismiss', input: { id: 'update' } }
+  ])
+  clean(view)
+})
+
+test('la versión nueva va tras los planes y los agentes en la lista', async () => {
+  const { view } = await open([BLOCKED, UPDATE])
+  const all = text(view)
+  assert.ok(all.indexOf('necesita tu permiso') < all.indexOf('Hay una versión nueva del kit'))
+  clean(view)
+})

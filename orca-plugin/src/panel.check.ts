@@ -1,8 +1,8 @@
 // Escenarios de `orca plugin check` y de `orca plugin shot . --scenario <nombre>`: el panel con una
-// acción en curso, una que pregunta, una que falló y la pestaña Consumo con su borrador y la
-// pregunta de `omk budget set`, sin lanzar nada de verdad.
+// acción en curso, una que pregunta, una que falló, la pestaña Consumo con su borrador y la
+// pregunta de `omk budget set`, y la tarjeta de versión nueva en Avisos, sin lanzar nada de verdad.
 import { defineCheck } from 'orca/testing'
-import type { ActionView } from './protocol.ts'
+import type { ActionView, NoticeItem } from './protocol.ts'
 
 const action = (patch: Partial<ActionView>): { action: ActionView } => ({
   action: {
@@ -30,8 +30,25 @@ const action = (patch: Partial<ActionView>): { action: ActionView } => ({
   }
 })
 
+// Datos sintéticos: la tarjeta de «Hay una versión nueva del kit» que saca `omk update --check --json`.
+const versionNueva: NoticeItem = {
+  id: 'update',
+  kind: 'update',
+  title: 'Hay una versión nueva del kit: 1.10.0 (tienes 1.9.1)',
+  agent: null,
+  workspace: null,
+  unit: null,
+  since: Date.now() - 5 * 60_000,
+  context: [],
+  canReply: false,
+  via: null,
+  plan: null,
+  update: { current: '1.9.1', latest: '1.10.0' }
+}
+
 export default defineCheck({
   'sin-accion': {},
+  'version-nueva': { requests: { 'notices.list': { items: [versionNueva] } } },
   'agente-pantalla-arranque': {
     requests: {
       'kit.action': action({
