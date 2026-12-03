@@ -14,6 +14,10 @@ const path = require('node:path');
 // Herramientas que la puerta vigila: las de edición, las de shell y las que lanzan subagentes.
 const GATE_MATCHER = 'Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task';
 const GATE_TIMEOUT_S = 10;
+// Aviso de versión nueva al abrir (startup) o retomar (resume) una sesión: no al limpiar ni compactar.
+// La consulta de «omk update --check» corta a los 3 s (bin/fetch.js); el hook, a los 10.
+const SESSION_MATCHER = 'startup|resume';
+const SESSION_TIMEOUT_S = 10;
 // La ruta va entre comillas dobles en una orden que ejecutan bash o PowerShell: nada que expandan.
 const SAFE_PATH = /^[\w .:/()+@~-]+$/;
 
@@ -74,16 +78,34 @@ function nodeOnPath() {
   return r.status === 0 && /^v\d+/.test((r.stdout || '').trim());
 }
 
-/** La plantilla de la configuración global: la del proyecto más la puerta en UserPromptSubmit y PreToolUse. */
-function globalTemplate(template, command) {
+/**
+ * La orden del hook SessionStart (`omk update --check`, bin/notice.js), o `null` si no hay con qué
+ * ejecutarla. Sin depender del PATH del hook: el ejecutable autónomo instalado o `node` con el
+ * `bin/omk.js` de este kit. Va solo en la configuración global: en cada proyecto saldría repetido.
+ */
+function sessionCommand({ kit, omkBinary = null, hasNode = nodeOnPath() }) {
+  const binary = omkBinary && omkBinary.split(path.sep).join('/');
+  if (binary) return SAFE_PATH.test(binary) ? `"${binary}" update --check "${KIT_MARK}"` : null;
+  const entry = path.join(kit, 'bin', 'omk.js').split(path.sep).join('/');
+  return hasNode && SAFE_PATH.test(entry) ? `node "${entry}" update --check "${KIT_MARK}"` : null;
+}
+
+/**
+ * La plantilla de la configuración global: la del proyecto más la puerta en UserPromptSubmit,
+ * PreToolUse y PostToolUse (si hay `command`) y el aviso de versión en SessionStart (si hay `session`).
+ */
+function globalTemplate(template, command, session = null) {
   const hooks = JSON.parse(JSON.stringify(template.hooks));
-  const gate = { type: 'command', command, timeout: GATE_TIMEOUT_S };
-  const prompt = (hooks.UserPromptSubmit || []).find((entry) => !entry.matcher);
-  if (prompt) prompt.hooks.push(gate);
-  else hooks.UserPromptSubmit = [...(hooks.UserPromptSubmit || []), { hooks: [gate] }];
-  hooks.PreToolUse = [...(hooks.PreToolUse || []), { matcher: GATE_MATCHER, hooks: [gate] }];
-  // Cuándo se carga la skill orca: Skill es poco frecuente, así que este hook no frena el trabajo normal.
-  hooks.PostToolUse = [...(hooks.PostToolUse || []), { matcher: 'Skill', hooks: [gate] }];
+  if (command) {
+    const gate = { type: 'command', command, timeout: GATE_TIMEOUT_S };
+    const prompt = (hooks.UserPromptSubmit || []).find((entry) => !entry.matcher);
+    if (prompt) prompt.hooks.push(gate);
+    else hooks.UserPromptSubmit = [...(hooks.UserPromptSubmit || []), { hooks: [gate] }];
+    hooks.PreToolUse = [...(hooks.PreToolUse || []), { matcher: GATE_MATCHER, hooks: [gate] }];
+    // Cuándo se carga la skill orca: Skill es poco frecuente, así que este hook no frena el trabajo normal.
+    hooks.PostToolUse = [...(hooks.PostToolUse || []), { matcher: 'Skill', hooks: [gate] }];
+  }
+  if (session) hooks.SessionStart = [...(hooks.SessionStart || []), { matcher: SESSION_MATCHER, hooks: [{ type: 'command', command: session, timeout: SESSION_TIMEOUT_S }] }];
   return { ...template, hooks };
 }
 
@@ -144,10 +166,14 @@ function applyHooks({ kit, agentsHome, project = null, global = true, dryRun = f
   const targets = [];
   const dir = claudeDir();
   let gateMissing = false;
+  let sessionMissing = false;
   if (global && fs.existsSync(dir)) {
-    const command = gateCommand({ agentsHome, omkBinary });
+    const hasNode = nodeOnPath();
+    const command = gateCommand({ agentsHome, omkBinary, hasNode });
+    const session = sessionCommand({ kit, omkBinary, hasNode });
     gateMissing = command === null;
-    targets.push({ file: path.join(dir, 'settings.json'), label: 'Claude Code', create: true, template: command ? globalTemplate(template, command) : template });
+    sessionMissing = session === null;
+    targets.push({ file: path.join(dir, 'settings.json'), label: 'Claude Code', create: true, template: globalTemplate(template, command, session) });
   }
   if (project && fs.existsSync(path.join(project, '.claude', 'settings.json'))) {
     targets.push({ file: path.join(project, '.claude', 'settings.json'), label: `Proyecto ${path.basename(project)}`, create: false, template });
@@ -178,10 +204,12 @@ function applyHooks({ kit, agentsHome, project = null, global = true, dryRun = f
   }
   out(`      ${sym.info} ${c.grey('Recuerdan en cada mensaje y al aprobar un plan que un trabajo con 2 o más entregables pasa por la skill orca; en la configuración global, además, no dejan editar hasta que su veredicto esté en el chat y, si reparte, hasta que respondas al plan.')}`);
   if (gateMissing) out(`  ${sym.warn} Sin node en el PATH ni ejecutable de omk: la puerta obligatoria no se instala, solo los recordatorios.`);
+  if (sessionMissing && !gateMissing) out(`  ${sym.warn} Sin una ruta segura a omk: el aviso de versión nueva al abrir sesión no se instala.`);
+  if (!sessionMissing) out(`      ${sym.info} ${c.grey('Al abrir una sesión, el hook SessionStart avisa si hay una versión nueva del kit (omk update --check, una consulta al día). Apagarlo: omk update --notify off.')}`);
   out(`      ${sym.info} ${c.grey('Apagar solo la puerta obligatoria: omk gate off (u OMK_NO_GATE=1).')}`);
   out(`      ${sym.info} ${c.grey('Para que omk no los ponga: OMK_NO_HOOKS=1 (o --no-hooks) y bórralos de settings.json.')}`);
   if (touched && !dryRun) out(`      ${sym.info} ${c.grey(`Copia anterior: omk restore ${stamp}`)}`);
   return good;
 }
 
-module.exports = { KIT_MARK, GATE_MATCHER, claudeDir, gateCommand, globalTemplate, mergeKitHooks, syncClaudeHooks, applyHooks };
+module.exports = { KIT_MARK, GATE_MATCHER, claudeDir, gateCommand, sessionCommand, globalTemplate, mergeKitHooks, syncClaudeHooks, applyHooks };

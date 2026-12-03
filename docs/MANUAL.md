@@ -113,6 +113,13 @@ Un solo comando pone al día todo lo que el kit instala, en este orden:
 
 `--dry-run` enseña lo que haría sin escribir nada. Desde Orca es el botón *Actualizar kit* del panel, que enseña la salida y te deja aprobar el plugin sin ir al terminal ([`PLUGIN-ORCA.md`](PLUGIN-ORCA.md#acción-en-curso)).
 
+### Aviso de versión nueva (`omk update --check`)
+`omk update --check` dice, en una línea, si hay una versión del kit más nueva que la tuya: «Orca Multiagent Kit X disponible (tienes Y): omk update». Si no la hay, o si no hay red o falla la consulta, no dice nada y sale con 0; nunca saca trazas. No actualiza nada: eso sigue siendo `omk update`.
+- **Una consulta al día.** Pregunta lo mismo que `omk update` (npm, o la release de GitHub si usas el ejecutable autónomo), con un tiempo máximo de 3 segundos, y guarda el resultado en `~/.agents/state/update.json` (`AGENT_KIT_HOME` lo cambia): `checkedAt` (la última consulta, también si falló), `latest` (la última versión vista), `installed` (la tuya) y `notify`. Dentro del día contesta con lo guardado, sin consultar.
+- **`--json`** da una sola línea, `{ok, current, latest, newer, checkedAt, notify}`, para el plugin de Orca: `ok` es `false` si no se supo la última versión (entonces `latest` es `null`) y `notify` es el ajuste de abajo.
+- **`omk update --notify off|on`** apaga o enciende el aviso. Con `off`, `--check` ni consulta ni avisa (y `--json` dice `notify: false`).
+- **Al abrir una sesión de Claude Code.** `omk setup`, `omk install` y `omk update` añaden a `~/.claude/settings.json` un hook `SessionStart` (con `startup|resume` y 10 segundos de tiempo máximo) que ejecuta `omk update --check`. Claude Code añade su salida al contexto de la conversación, así que el aviso llega al agente y no es un mensaje propio de la interfaz. Solo va en la configuración global (en los proyectos saldría repetido), se fusiona como los demás hooks del kit sin tocar los tuyos, y `--no-hooks` u `OMK_NO_HOOKS=1` lo omiten. Los demás agentes (Antigravity, Codex, Copilot, Cursor) no tienen aún aviso al abrir sesión: usa `omk update --check` a mano.
+
 ### Después de instalar
 - **Reinicia** Claude Code y Antigravity (y Codex o Copilot si los usas).
 

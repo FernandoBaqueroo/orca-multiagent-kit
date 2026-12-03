@@ -5,6 +5,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Añadido
+- **Aviso de versión nueva: `omk update --check [--json]` y `omk update --notify off|on`.** `--check` consulta la última versión publicada (npm, o la release de GitHub si es el ejecutable autónomo) como mucho una vez al día, con 3 s de tiempo máximo, la guarda en `~/.agents/state/update.json` (`AGENT_KIT_HOME`) y dice «Orca Multiagent Kit X disponible (tienes Y): omk update» solo si hay una más nueva; sin red, con un error o sin npm sale con 0 y sin texto. `--json` da `{ok, current, latest, newer, checkedAt, notify}` para el plugin. `--notify off` apaga la consulta y el aviso. Pruebas en `tests/test_notice.sh`, con un npm falso.
+- **Hook `SessionStart` en la configuración global de Claude Code** (`startup|resume`, 10 s): ejecuta `omk update --check` al abrir o retomar una sesión y Claude Code añade su salida al contexto. Se fusiona con la marca del kit sin tocar los hooks del usuario; `--no-hooks` u `OMK_NO_HOOKS=1` lo omiten.
+
 ## [1.9.1] - 2026-12-03
 
 ### Corregido
