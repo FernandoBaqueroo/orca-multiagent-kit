@@ -143,8 +143,9 @@ Aviso de versión (no actualiza nada, sale siempre con 0):
   --check           Dice «Orca Multiagent Kit X disponible (tienes Y): omk update» solo si hay una versión
                     más nueva; consulta como mucho una vez al día (caché en ~/.agents/state/update.json).
                     Sin red o con un error, no dice nada. Con --json: {ok, current, latest, newer, checkedAt, notify}
-  --notify on|off   Enciende o apaga el aviso (con off, --check ni consulta ni avisa); lo lanza al abrir
-                    una sesión de Claude Code el hook SessionStart del kit`,
+  --notify on|off   Enciende o apaga el aviso. Con off, --check ni consulta ni avisa y se quita el hook
+                    SessionStart del kit (el que lo lanza al abrir una sesión de Claude Code); omk update
+                    no lo vuelve a poner. Con on se restaura`,
   where: `Uso: omk where
 
 Muestra dónde está cada cosa: el kit, ~/.agents, el núcleo, las reglas, las skills y las copias.`,

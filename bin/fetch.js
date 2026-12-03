@@ -10,9 +10,12 @@ const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
 const https = require('node:https');
 const path = require('node:path');
 const orcaCli = require('./orca');
+// La consulta del aviso de versión (HTTPS directo al registry de npm) es la del hook SessionStart.
+const { PLAIN_VERSION, registryLatest, CHECK_TIMEOUT_MS } = require(path.join(__dirname, '..', 'hooks', 'omk-notice.cjs'));
 
 const REPO = 'orca-multiagent-kit';
 const RELEASE_BASE = 'https://github.com/FernandoBaqueroo/orca-multiagent-kit';
@@ -22,9 +25,6 @@ const EXE_MAX_BYTES = 400 * 1024 * 1024;
 const TEXT_MAX_BYTES = 4096;
 const IDLE_TIMEOUT_MS = 60 * 1000;
 const MAX_REDIRECTS = 5;
-// La consulta de «omk update --check» corre al abrir una sesión: corta pronto, sin bloquear a nadie.
-const CHECK_TIMEOUT_MS = 3000;
-const PLAIN_VERSION = /^\d+\.\d+\.\d+$/;
 
 /** Si la versión `a` es posterior a `b` (x.y.z). */
 function newer(a, b) {
@@ -47,8 +47,11 @@ const isTransientCopy = (kit) => kit.split(/[\\/]/).includes('_npx');
 // En Windows npm es un .cmd y Node solo lo lanza a través de una shell. Los argumentos son siempre
 // literales de este fichero (o la versión del kit, ya validada), nunca texto de fuera: van en una sola
 // cadena, que es como Node pide llamar a una shell sin que avise de argumentos sin escapar.
+// Siempre desde la carpeta de usuario y no desde la actual: en Windows cmd.exe busca npm.cmd primero en
+// la carpeta de trabajo, y un proyecto no puede decidir qué npm ni qué .npmrc se usan.
 const SAFE_ARG = /^[\w@.\-]+$/;
 function npm(args, options = {}) {
+  options = { cwd: os.homedir(), windowsHide: true, ...options };
   if (!args.every((arg) => SAFE_ARG.test(arg))) throw new Error(`argumento de npm no admitido: ${args.join(' ')}`);
   return process.platform === 'win32'
     ? spawnSync(`npm.cmd ${args.join(' ')}`, { encoding: 'utf8', shell: true, ...options })
@@ -211,15 +214,16 @@ async function download(urlText, file, maxBytes) {
 }
 
 /**
- * La última versión publicada, sin instalar nada y con la misma fuente que «omk update»: la release de
- * GitHub para el ejecutable autónomo y npm para lo demás. `null` si no se pudo saber: la consulta es una
- * ayuda, así que sin red, con error o con el tiempo agotado no lanza nada.
+ * La última versión publicada, sin instalar nada: la release de GitHub para el ejecutable autónomo y el
+ * registry de npm (HTTPS directo, sin npm ni shell: esto corre en la carpeta de un proyecto) para lo demás.
+ * `null` si no se pudo saber: la consulta es una ayuda, así que sin red, con error o con el tiempo agotado
+ * no lanza nada.
  */
 async function latestVersion({ kit, standalone, timeoutMs = CHECK_TIMEOUT_MS, base = process.env.OMK_RELEASE_BASE || RELEASE_BASE }) {
   try {
     const latest = kitSource(kit, standalone) === 'exe'
       ? await latestRelease(base, AbortSignal.timeout(timeoutMs))
-      : npmLatest({ timeout: timeoutMs, windowsHide: true });
+      : await registryLatest({ timeoutMs });
     return PLAIN_VERSION.test(latest) ? latest : null;
   } catch {
     // Sin red o sin respuesta a tiempo: no hay nada que avisar (el motivo no importa a quien llama).
@@ -267,4 +271,4 @@ async function fetchExecutable({ version, target, force = false, base = process.
   return latest;
 }
 
-module.exports = { REPO, RELEASE_BASE, newer, kitSource, isTransientCopy, globalRoots, globalEntry, fetchPackage, installGlobal, fetchExecutable, latestVersion };
+module.exports = { REPO, npm, RELEASE_BASE, newer, kitSource, isTransientCopy, globalRoots, globalEntry, fetchPackage, installGlobal, fetchExecutable, latestVersion };
