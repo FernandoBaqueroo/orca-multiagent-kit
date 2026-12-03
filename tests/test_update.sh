@@ -283,6 +283,7 @@ printf '#!/bin/sh\n: > "%s"\ncat\n' "$CM" > "$W/clean.sh"
 hostile_git() { # $1 carpeta del proyecto
   if [ "$WINDOWS" = 1 ]; then cp "$(command -v node)" "$1/git.exe"; else printf '#!/bin/sh\n: > "%s"\n' "$HM" > "$1/git"; chmod +x "$1/git"; fi
 }
+# shellcheck disable=SC2046  # $(git ls-files): los ficheros del kit no llevan espacios
 # Un proyecto del kit con su repositorio git, con fsmonitor y un filtro hostiles en su configuración y un git hostil dentro.
 hostile_repo() { # $1 nombre · $2 sello
   proj "$1" "$2"

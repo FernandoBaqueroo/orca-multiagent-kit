@@ -120,6 +120,7 @@ check "la ayuda y el MANUAL lo cuentan"               'omk projects --help && sa
 
 echo "== rutas del registro: normalizar, deduplicar y rechazar"
 rm -f "$REG" "$H/.agents"/projects.json.corrupt-*; mkproj "$W/n1" 1.9.1
+# shellcheck disable=SC2034  # se usa dentro de eval (check)
 DRIVE="$(node -e 'process.stdout.write(require("path").parse(process.cwd()).root)')"
 LONG="$(node -e 'console.log("/"+"x".repeat(1100))')"
 node -e '
@@ -134,6 +135,7 @@ check "add no admite la raíz de una unidad"            '! omk projects add "$DR
 check "al escribir se quitan las entradas malas"       'omk projects add "$W/n1" --branch main && [ "$(count)" = 1 ]'
 
 echo "== lo que se imprime viene saneado"
+# shellcheck disable=SC2034  # se usa dentro de eval (check)
 ESC="$(printf '\033')"
 node -e '
 const fs=require("fs");const [f]=process.argv.slice(1);
@@ -141,7 +143,9 @@ fs.writeFileSync(f,JSON.stringify({version:1,projects:[{path:require("path").res
 check "una ruta con secuencias de escape se salta y no llega a la terminal" 'omk projects && said "ignorada: caracteres de control" && ! grep -q "$ESC" "$OUT" && ! grep -q "$(printf "\007")" "$OUT"'
 mkdir -p "$W/o'brien"; mkproj "$W/o'brien" 1.9.1
 rm -f "$REG"; omk projects add "$(wpath "$W/o'brien")"; rm -rf "$W/o'brien"
+# shellcheck disable=SC2034  # se usa dentro de eval (check)
 QB="o'\''brien"
+# shellcheck disable=SC2034  # se usa dentro de eval (check)
 QS="remove '"
 check "la sugerencia de remove cita la ruta con comillas simples" 'omk projects && grep -qF "$QS" "$OUT" && grep -qF "$QB" "$OUT"'
 check "y esa orden quita la entrada"                  'eval "$(grep -o "omk projects remove .*" "$OUT" | head -1)" && said "Quitado del registro" && [ "$(count)" = 0 ]'
