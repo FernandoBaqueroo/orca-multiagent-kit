@@ -25,8 +25,8 @@ export const versionTiming = {
   retryMs: 15 * 60 * 1000
 }
 
-// Hasta seis dígitos por número: más largo no es una versión del kit y no se compara.
-const PLAIN_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/
+// X.Y.Z sin ceros a la izquierda y hasta seis dígitos por número: otra cosa no es una versión del kit y no se compara.
+const PLAIN_VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/
 const STATE_MAX = 4096
 
 type Stored = { dismissed: string | null }
@@ -54,6 +54,21 @@ function parseStored(value: unknown): Stored {
  * encendido. `null` si no hay con qué comparar (sin caché, JSON roto, sin versión instalada). Son textos
  * de disco: solo se admite el contrato exacto del lanzador (bin/notice.js, hooks/omk-notice.cjs).
  */
+/**
+ * Si el aviso está encendido según el texto de la caché. Sin caché (aún no hay) o con un JSON que no es
+ * un objeto, encendido, como lo lee el lanzador; solo `notify: false` lo apaga.
+ */
+export function notifyOf(state: string | null): boolean {
+  if (state === null) return true
+  try {
+    const data: unknown = JSON.parse(state)
+    return !(typeof data === 'object' && data !== null && (data as Record<string, unknown>).notify === false)
+  } catch {
+    // JSON roto: el lanzador lo trata como vacío (encendido) y lo reescribe.
+    return true
+  }
+}
+
 export function parseKit(files: { state: string | null; installed: string | null }): Known | null {
   const installed = (files.installed ?? '').trim()
   if (!version(installed) || files.state === null || files.state.length > STATE_MAX) return null
@@ -101,22 +116,28 @@ export function registerVersionCheck(ctx: KitContext, { run, fromPanel, sleep }:
     ctx.emit('update', { info, at: seen?.at ?? Date.now() })
   }
 
-  const read = async () => {
+  // Lee la caché y la versión instalada. Devuelve si el aviso está encendido, o `null` si no se pudo leer
+  // algo (enlace, fichero enorme, error de disco): sin saber si está apagado no se lanza nada.
+  const read = async (): Promise<boolean | null> => {
     try {
-      known = parseKit(await ctx.system.readKitUpdate())
+      const files = await ctx.system.readKitUpdate()
+      known = parseKit(files)
+      return notifyOf(files.state)
     } catch (error) {
       ctx.log(`versión: no pude leer la caché del aviso: ${describeError(error)}`)
       known = null
+      return null
     }
   }
 
   let failures = 0
   let nextRefresh = 0
   // Una vuelta: lee, y si el aviso está encendido y toca (una vez al día; con backoff si falla) pone al
-  // día la caché con el lanzador del kit. Con el aviso apagado no lanza nada.
+  // día la caché con el lanzador del kit. Con el aviso apagado, o sin poder leer la caché para saberlo
+  // (falta la versión instalada, fichero enorme o enlace), no lanza nada.
   const tick = async () => {
-    await read()
-    if (known?.notify === false || Date.now() < nextRefresh) return publish()
+    const on = await read()
+    if (on !== true || Date.now() < nextRefresh) return publish()
     try {
       await ctx.system.refreshKitUpdate()
       failures = 0

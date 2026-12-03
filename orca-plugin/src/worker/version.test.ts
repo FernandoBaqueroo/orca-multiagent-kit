@@ -5,7 +5,7 @@ import type { JsonValue } from 'orca/worker'
 import type { NoticeItem } from '../protocol.ts'
 import * as main from '../worker.ts'
 import type { KitSystem, KitUpdateFiles } from './system.ts'
-import { MUTE_COMMAND, UPDATE_KEY, newer, parseKit, versionTiming } from './version.ts'
+import { MUTE_COMMAND, UPDATE_KEY, newer, notifyOf, parseKit, versionTiming } from './version.ts'
 
 const state = (patch: Record<string, unknown> = {}) =>
   JSON.stringify({ notify: true, checkedAt: '2026-12-03T08:00:00.000Z', latest: '1.10.0', installed: '1.9.1', ...patch })
@@ -71,6 +71,7 @@ test('newer: compara x.y.z y no se fía de lo que no es una versión', () => {
   assert.equal(newer('2.0.0', '1.99.99'), true)
   assert.equal(newer('1.10.0-beta', '1.9.1'), false)
   assert.equal(newer('1.10', '1.9.1'), false)
+  assert.equal(newer('01.10.0', '1.9.1'), false)
   // Tope de dígitos: un número kilométrico no es una versión del kit.
   assert.equal(newer(`${'9'.repeat(7)}.0.0`, '1.9.1'), false)
   assert.equal(newer('1.10.0', `1.${'9'.repeat(400)}.1`), false)
@@ -83,6 +84,7 @@ test('parseKit: solo el contrato exacto de la caché y una versión instalada v�
   assert.equal(parseKit(files({ latest: '1.10.0; rm -rf ~' })), null)
   assert.equal(parseKit(files({ latest: `${'9'.repeat(7)}.0.0` })), null)
   assert.equal(parseKit(files({}, null)), null)
+  assert.equal(parseKit(files({ latest: '01.10.0' })), null)
   assert.equal(parseKit(files({}, 'v1.9.1')), null)
   assert.equal(parseKit({ state: null, installed: '1.9.1' }), null)
   assert.equal(parseKit({ state: '{ roto', installed: '1.9.1' }), null)
@@ -125,13 +127,49 @@ test('sin versión nueva, con el kit al día o por delante, o sin caché legible
   }
 })
 
-test('con el aviso apagado («No avisar más») no sale nada y no se lanza nada', async () => {
-  const refreshes = fakeDisk({ current: files({ notify: false }) })
+test('notifyOf: solo notify:false apaga el aviso', () => {
+  assert.equal(notifyOf(null), true)
+  assert.equal(notifyOf(state()), true)
+  assert.equal(notifyOf(state({ notify: false })), false)
+  assert.equal(notifyOf('{ roto'), true)
+  assert.equal(notifyOf('[]'), true)
+})
+
+test('B3: con el aviso apagado no sale nada y no se lanza nada, falte o no la versión instalada', async () => {
+  for (const disk of [files({ notify: false }), files({ notify: false }, null), files({ notify: false, latest: 'x' }, 'v1')]) {
+    const refreshes = fakeDisk({ current: disk })
+    const w = await start()
+    await settle(60)
+    assert.equal(await card(w), undefined)
+    assert.equal(refreshes.length, 0)
+    assert.equal(w.host.callsOf('terminal.create').length, 0)
+    await w.deactivate()
+    worker = undefined
+  }
+})
+
+test('B3: si no se puede leer la caché (enlace, más de 4 KiB, error) no se lanza nada', async () => {
+  const refreshes: number[] = []
+  main.hostSystem.current = {
+    ...previous,
+    readKitUpdate: async () => {
+      throw Object.assign(new Error('update.json pasa de 4096 bytes'), { code: 'unavailable' })
+    },
+    refreshKitUpdate: async () => void refreshes.push(Date.now())
+  }
   const w = await start()
   await settle(60)
   assert.equal(await card(w), undefined)
   assert.equal(refreshes.length, 0)
-  assert.equal(w.host.callsOf('terminal.create').length, 0)
+  assert.ok(w.logs.some((line) => line.includes('no pude leer la caché del aviso')))
+})
+
+test('sin versión instalada pero con el aviso encendido sí pone la caché al día (no hay tarjeta)', async () => {
+  const refreshes = fakeDisk({ current: files({}, null) })
+  const w = await start()
+  await settle(60)
+  assert.equal(refreshes.length, 1)
+  assert.equal(await card(w), undefined)
 })
 
 test('pone al día la caché una vez al día aunque lea cada poco, y relee tras el lanzador', async () => {

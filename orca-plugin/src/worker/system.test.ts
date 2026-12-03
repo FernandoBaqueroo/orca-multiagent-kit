@@ -78,11 +78,45 @@ test('lee la caché del aviso y la versión instalada de la carpeta del kit, y s
     await writeFile(join(home, 'state', 'update.json'), '{"latest":"1.10.0"}')
     await writeFile(join(home, 'AGENT_KIT_VERSION'), '1.9.1\n')
     assert.deepEqual(await system.readKitUpdate(), { state: '{"latest":"1.10.0"}', installed: '1.9.1\n' })
-    // Un fichero enorme o una carpeta en su lugar no se leen.
+    // Un fichero enorme o una carpeta en su lugar se rechazan (no se leen como si faltaran).
     await writeFile(join(home, 'state', 'update.json'), 'x'.repeat(5000))
+    await assert.rejects(system.readKitUpdate(), /pasa de 4096 bytes/)
+    await writeFile(join(home, 'state', 'update.json'), '{}')
     await rm(join(home, 'AGENT_KIT_VERSION'))
     await mkdir(join(home, 'AGENT_KIT_VERSION'))
-    assert.deepEqual(await system.readKitUpdate(), { state: null, installed: null })
+    await assert.rejects(system.readKitUpdate(), /no es un fichero normal/)
+  })
+})
+
+// Los enlaces simbólicos pueden no estar permitidos (Windows sin privilegios): entonces no hay qué probar.
+const link = async (target: string, path: string) => {
+  try {
+    await symlink(target, path)
+    return true
+  } catch (error) {
+    if ((error as { code?: string }).code === 'EPERM') return false
+    throw error
+  }
+}
+
+test('un enlace en update.json, AGENT_KIT_VERSION o el lanzador se rechaza: no se sigue ni se ejecuta', async () => {
+  await withKitHome(async (home) => {
+    const secret = join(home, 'secreto.txt')
+    await writeFile(secret, '{"latest":"9.9.9"}')
+    await mkdir(join(home, 'state'), { recursive: true })
+    await mkdir(join(home, 'hooks'), { recursive: true })
+    await writeFile(join(home, 'AGENT_KIT_VERSION'), '1.9.1')
+    if (!(await link(secret, join(home, 'state', 'update.json')))) return
+    await assert.rejects(createNodeSystem().readKitUpdate(), /no es un fichero normal/)
+    await rm(join(home, 'state', 'update.json'))
+    await rm(join(home, 'AGENT_KIT_VERSION'))
+    await link(secret, join(home, 'AGENT_KIT_VERSION'))
+    await assert.rejects(createNodeSystem().readKitUpdate(), /no es un fichero normal/)
+    const ran = join(home, 'ran.txt')
+    await writeFile(join(home, 'otro.cjs'), `require('node:fs').writeFileSync(${JSON.stringify(ran)}, 'x')`)
+    await link(join(home, 'otro.cjs'), join(home, 'hooks', 'omk-notice.cjs'))
+    await assert.rejects(createNodeSystem().refreshKitUpdate(), /no es un fichero normal/)
+    await assert.rejects(readFile(ran), /ENOENT/)
   })
 })
 
@@ -92,20 +126,28 @@ test('el lanzador del kit corre con la carpeta del usuario como cwd, por ruta ab
     // Deja constancia de dónde y con qué intérprete se ejecutó.
     await writeFile(
       join(home, 'hooks', 'omk-notice.cjs'),
-      "require('node:fs').writeFileSync(require('node:path').join(__dirname, 'ran.json'), JSON.stringify({ cwd: process.cwd(), exec: process.execPath, node: process.env.NODE_OPTIONS ?? null }))"
+      "require('node:fs').writeFileSync(require('node:path').join(__dirname, 'ran.json'), JSON.stringify({ cwd: process.cwd(), exec: process.execPath, env: process.env }))"
     )
-    const saved = process.env.NODE_OPTIONS
-    process.env.NODE_OPTIONS = '--no-warnings'
+    // Variables que no deben llegar al lanzador (y un secreto cualquiera del entorno del worker).
+    const hostile = { NODE_OPTIONS: '--no-warnings', NODE_PATH: '/x', NODE_UNIQUE_ID: '1', OMK_SECRETO: 'token' }
+    const saved = Object.fromEntries(Object.keys(hostile).map((name) => [name, process.env[name]]))
+    Object.assign(process.env, hostile)
     try {
       await createNodeSystem().refreshKitUpdate()
     } finally {
-      if (saved === undefined) delete process.env.NODE_OPTIONS
-      else process.env.NODE_OPTIONS = saved
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
     }
-    const ran = JSON.parse(await readFile(join(home, 'hooks', 'ran.json'), 'utf8')) as { cwd: string; exec: string; node: string | null }
+    const ran = JSON.parse(await readFile(join(home, 'hooks', 'ran.json'), 'utf8')) as { cwd: string; exec: string; env: Record<string, string> }
     assert.equal(await realpath(ran.cwd), await realpath(home))
     assert.equal(ran.exec, process.execPath)
-    assert.equal(ran.node, null)
+    // B2: lista blanca. B4: AGENT_KIT_HOME llega.
+    for (const name of Object.keys(hostile)) assert.equal(ran.env[name], undefined, name)
+    assert.equal(ran.env.NODE_CHANNEL_FD, undefined)
+    assert.equal(ran.env.AGENT_KIT_HOME, home)
+    assert.equal(ran.env.ELECTRON_RUN_AS_NODE, '1')
   })
 })
 

@@ -22,7 +22,7 @@ export type KitSystem = {
   readKitUpdate(): Promise<KitUpdateFiles>
   /**
    * Pone al día la caché del aviso: ejecuta `hooks/omk-notice.cjs` de la carpeta del kit del usuario con
-   * el intérprete de este worker por su ruta absoluta y la carpeta del usuario como cwd. Nada se
+   * el intérprete de este worker por su ruta absoluta y la carpeta del kit como cwd. Nada se
    * resuelve por el PATH ni desde un workspace. Lanza si no se pudo.
    */
   refreshKitUpdate(): Promise<void>
@@ -36,6 +36,8 @@ const RUNS_MAX = 50
 const SEND_TIMEOUT_MS = 20_000
 const KIT_FILE_MAX = 4096
 const REFRESH_TIMEOUT_MS = 15_000
+// Lo único del entorno que pasa al lanzador del kit: la carpeta del usuario y lo que Node pide en Windows.
+const CHILD_ENV = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SystemRoot', 'windir', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL']
 
 // Lo que falta es lo normal (no hay run, ni plan, ni esa ruta en esta plataforma); otro error sube.
 const isMissing = (error: unknown) => {
@@ -87,12 +89,17 @@ async function agentsHome(): Promise<string> {
   return process.env.AGENT_KIT_HOME || path.join(os.homedir(), '.agents')
 }
 
-// Un fichero pequeño de la carpeta del kit; `null` si no existe o no es un fichero normal de ese tamaño.
+const refused = (message: string) => Object.assign(new Error(message), { code: 'unavailable' })
+
+// Un fichero pequeño de la carpeta del kit; `null` si no existe. Un enlace, algo que no es un fichero normal
+// o uno de más de 4 KiB se rechaza (lanza): el kit nunca escribe eso.
 async function readKitFile(file: string): Promise<string | null> {
   const fs = await import('node:fs/promises')
   try {
-    const stat = await fs.stat(file)
-    if (!stat.isFile() || stat.size > KIT_FILE_MAX) return null
+    // `lstat`: un enlace simbólico no se sigue.
+    const stat = await fs.lstat(file)
+    if (!stat.isFile()) throw refused(`${file} no es un fichero normal (¿un enlace?)`)
+    if (stat.size > KIT_FILE_MAX) throw refused(`${file} pasa de ${KIT_FILE_MAX} bytes`)
     return await fs.readFile(file, 'utf8')
   } catch (error) {
     if (isMissing(error)) return null
@@ -121,14 +128,16 @@ export function createNodeSystem(): KitSystem {
         agentsHome()
       ])
       const hook = path.join(home, 'hooks', 'omk-notice.cjs')
-      if (!(await fs.stat(hook).catch(() => null))?.isFile()) {
-        throw Object.assign(new Error('no existe ~/.agents/hooks/omk-notice.cjs: el kit instalado es anterior al aviso'), { code: 'unavailable' })
-      }
+      const stat = await fs.lstat(hook).catch(() => null)
+      if (stat === null) throw refused('no existe ~/.agents/hooks/omk-notice.cjs: el kit instalado es anterior al aviso')
+      if (!stat.isFile()) throw refused('~/.agents/hooks/omk-notice.cjs no es un fichero normal (¿un enlace?): no se ejecuta')
       // El worker corre con el Node de Orca (Electron en modo Node): se le pide lo mismo al hijo.
-      // Sin NODE_OPTIONS ni NODE_PATH: no cargan nada ajeno al lanzador.
-      const childEnv = { ...env, ELECTRON_RUN_AS_NODE: '1' }
-      delete childEnv.NODE_OPTIONS
-      delete childEnv.NODE_PATH
+      // Entorno de lista blanca: nada de NODE_OPTIONS, NODE_PATH, NODE_CHANNEL_FD, NODE_UNIQUE_ID ni lo demás.
+      const childEnv: Record<string, string> = { ELECTRON_RUN_AS_NODE: '1', AGENT_KIT_HOME: home }
+      for (const name of CHILD_ENV) {
+        const value = env[name]
+        if (value !== undefined) childEnv[name] = value
+      }
       await new Promise<void>((resolve, reject) => {
         cp.execFile(
           process.execPath,
