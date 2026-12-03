@@ -474,6 +474,16 @@ fi
 # ------------------------------------------------------------------ proyecto
 if [ -n "$PROJECT" ]; then
   [ -d "$PROJECT" ] || { echo "No existe la ruta de proyecto: $PROJECT" >&2; exit 1; }
+  # El instalador escribe en estos ficheros con cat >, cp y >>: a través de un enlace acabaría en otro sitio (AGENTS.md -> ~/.bashrc).
+  for rel in AGENTS.md CLAUDE.md STACK.md ORCHESTRATION.md orca.yaml .worktreeinclude .gitignore .claude .claude/settings.json .specify .specify/extensions.yml; do
+    if [ -L "$PROJECT/$rel" ]; then echo "parado: enlace: $rel es un enlace; no escribo en $(short "$PROJECT")" >&2; exit 1; fi
+  done
+  PROOT="$(cd -P "$PROJECT" && pwd -P)" || PROOT=""
+  for rel in .claude .specify; do
+    [ -d "$PROJECT/$rel" ] || continue
+    PREAL="$(cd -P "$PROJECT/$rel" 2>/dev/null && pwd -P)" || PREAL=""
+    case "$PREAL" in "$PROOT"/*) ;; *) echo "parado: enlace: $rel sale del proyecto; no escribo en $(short "$PROJECT")" >&2; exit 1 ;; esac
+  done
   PNAME="$(basename "$PROJECT")"
   [ "$PROJECT_ONLY" -eq 1 ] && title "Orca Multiagent Kit v${VERSION}" "proyecto $(short "$PROJECT")$([ "$DRY" -eq 1 ] && echo ' · simulación')"
   phase "Proyecto $PNAME"
@@ -489,7 +499,11 @@ if [ -n "$PROJECT" ]; then
   [ -f "$PROJECT/AGENTS.md" ] && HADAG=1 || HADAG=0
 
   TMP="$(mktemp)"; [ -f "$PROJECT/AGENTS.md" ] && strip_blocks "$PROJECT/AGENTS.md" > "$TMP"
-  { if [ -n "$OV" ]; then OV="$OV" awk '/^-$/ && !d {print ENVIRON["OV"]; d=1; next} {print}' "$SRC/templates/AGENTS.md"; else cat "$SRC/templates/AGENTS.md"; fi
+  # Sello del bloque: la versión del kit con la que se pone al día el proyecto (omk update la compara con project-changes.json).
+  # omk update fija OMK_PROJECT_SEAL cuando una versión necesita IA y el sello no debe avanzar; solo vale una versión x.y.z.
+  SEALV="${OMK_PROJECT_SEAL:-$VERSION}"
+  case "$SEALV" in ''|*[!0-9.]*) SEALV="$VERSION" ;; esac
+  { if [ -n "$OV" ]; then sed "s/<!-- omk:project vX.Y.Z -->/<!-- omk:project v${SEALV} -->/" "$SRC/templates/AGENTS.md" | OV="$OV" awk '/^-$/ && !d {print ENVIRON["OV"]; d=1; next} {print}'; else sed "s/<!-- omk:project vX.Y.Z -->/<!-- omk:project v${SEALV} -->/" "$SRC/templates/AGENTS.md"; fi
     [ -s "$TMP" ] && { printf '\n'; cat "$TMP"; }; true; } | write_file "$PROJECT/AGENTS.md"
   REST="$(mktemp)"; [ -f "$PROJECT/CLAUDE.md" ] && strip_blocks "$PROJECT/CLAUDE.md" > "$REST"
   { cat "$SRC/templates/CLAUDE.md"; [ -s "$REST" ] && { printf '\n'; cat "$REST"; }; true; } | write_file "$PROJECT/CLAUDE.md"
