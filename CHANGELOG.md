@@ -6,8 +6,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Unreleased]
 
 ### Añadido
-- **Aviso de versión nueva: `omk update --check [--json]` y `omk update --notify off|on`.** `--check` consulta la última versión publicada (npm, o la release de GitHub si es el ejecutable autónomo) como mucho una vez al día, con 3 s de tiempo máximo, la guarda en `~/.agents/state/update.json` (`AGENT_KIT_HOME`) y dice «Orca Multiagent Kit X disponible (tienes Y): omk update» solo si hay una más nueva; sin red, con un error o sin npm sale con 0 y sin texto. `--json` da `{ok, current, latest, newer, checkedAt, notify}` para el plugin. `--notify off` apaga la consulta y el aviso. Pruebas en `tests/test_notice.sh`, con un npm falso.
-- **Hook `SessionStart` en la configuración global de Claude Code** (`startup|resume`, 10 s): ejecuta `omk update --check` al abrir o retomar una sesión y Claude Code añade su salida al contexto. Se fusiona con la marca del kit sin tocar los hooks del usuario; `--no-hooks` u `OMK_NO_HOOKS=1` lo omiten.
+- **Aviso de versión nueva: `omk update --check [--json]` y `omk update --notify off|on`.** `--check` consulta la última versión publicada por HTTPS directo al registry de npm (`/orca-multiagent-kit/latest`; la release de GitHub si es el ejecutable autónomo), sin npm ni shell, como mucho una vez al día y con 6 s de tiempo máximo; la guarda en `~/.agents/state/update.json` (`AGENT_KIT_HOME`), con un cerrojo para que varias sesiones a la vez no consulten todas, y dice «Orca Multiagent Kit X disponible (tienes Y): omk update» solo si hay una más nueva; sin red, con un error o con el tiempo agotado sale con 0 y sin texto. `--json` da `{ok, current, latest, newer, checkedAt, notify}` para el plugin. `--notify off` apaga la consulta y el aviso y quita el hook SessionStart de `~/.claude/settings.json` (`omk update` no lo vuelve a poner); `--notify on` lo restaura. Pruebas en `tests/test_notice.sh`, con un registry simulado, un `npm`, un `npm.cmd` y un `.npmrc` hostiles en la carpeta de trabajo, y la caché acotada a 4 KB.
+- **Hook `SessionStart` en la configuración global de Claude Code** (`startup|resume`, 10 s): ejecuta el lanzador autónomo `~/.agents/hooks/omk-notice.cjs` (copiado por `install.sh` con la puerta de reparto, así que no depende de dónde esté el kit) y Claude Code añade su salida al contexto, con la petición de decírselo a la persona. Se fusiona con la marca del kit sin tocar los hooks del usuario; `--no-hooks` u `OMK_NO_HOOKS=1` lo omiten.
+
+### Seguridad
+- `omk update` lanza npm siempre desde la carpeta de usuario y no desde la actual: en Windows, `cmd.exe` busca `npm.cmd` primero en la carpeta de trabajo, y un proyecto podía imponer su `npm.cmd` o su `.npmrc`.
+- Los hooks de `settings.json` se escriben con la misma escritura segura que `omk budget` (sin reescribir un enlace, conservando el modo y reintentando EPERM/EBUSY).
 
 ## [1.9.1] - 2026-12-03
 
