@@ -75,10 +75,13 @@ function pathProblem(p) {
   return null;
 }
 
-/** Una rama preferida válida según git check-ref-format (sin espacios ni caracteres de control). */
+/**
+ * Una rama preferida válida: lista blanca (letras, cifras y . _ / + -) y, además, el formato de git check-ref-format.
+ * git acepta nombres como «$(id)» o «a|sh», y la rama acaba en órdenes que lee la skill de actualización.
+ */
 function validBranch(name) {
   if (typeof name !== 'string' || name.length === 0 || name.length > 200) return false;
-  if (/[\u0000-\u0020\u007f~^:?*[\\]/.test(name)) return false;
+  if (!/^[A-Za-z0-9._/+-]+$/.test(name)) return false;
   if (name.includes('..') || name.includes('@{') || name.includes('//') || name === '@') return false;
   if (name.startsWith('-') || name.startsWith('/') || name.endsWith('/') || name.endsWith('.') || name.endsWith('.lock')) return false;
   return name.split('/').every((part) => !part.startsWith('.') && !part.endsWith('.lock'));
