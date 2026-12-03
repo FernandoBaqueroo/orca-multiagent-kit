@@ -1,4 +1,5 @@
 <!-- AGENTS:BEGIN project -->
+<!-- omk:project vX.Y.Z -->
 # Reglas del proyecto
 
 1. Lee `./STACK.md` antes de la primera edición de cada sesión: versiones, comandos y límites. Comandos: solo los de `STACK.md` §3; si falta uno, dilo, no lo inventes.

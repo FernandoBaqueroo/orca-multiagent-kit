@@ -5,6 +5,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Añadido
+- **`omk projects`: el registro de tus proyectos del kit** (`~/.agents/projects.json`, o `AGENT_KIT_HOME`). `omk projects [list]`, `add [ruta]`, `remove <ruta>` y `scan <carpeta> [--depth N] [--yes]` (busca con el criterio de `omk update`, sin seguir enlaces ni entrar en `node_modules` ni `.git`, y pregunta antes de registrar). Cada entrada guarda ruta, nombre, versión aplicada y rama preferida; nada sensible. Escritura atómica; un registro corrupto se avisa y no se pisa sin dejar copia. `omk init` y `omk update` registran solos la carpeta donde se ejecutan.
+- **`omk update` pone al día todos los proyectos registrados**, no solo el de la carpeta actual: lo global una sola vez y después cada proyecto. `--here` mantiene lo de antes (solo la carpeta actual), `--project <ruta>` solo esa ruta y `--dry-run` enseña qué cambiaría en cada uno sin escribir nada. Con varios proyectos enseña el plan y pide el «sí» (`--yes` no pregunta). Cada proyecto acaba en `nada que hacer`, `actualizado (n ficheros)`, `necesita IA: kit-init` o `no encontrado` (no se borra del registro: propone `omk projects remove`), y el resumen dice «N proyectos no necesitan nada, M sí». No hace commits ni push en los proyectos.
+- **`project-changes.json` y el sello `<!-- omk:project vX.Y.Z -->`**: el bloque del kit de `AGENTS.md` (`install.sh`, `omk init`, `omk update` y la plantilla) lleva la versión con la que se puso al día el proyecto, y el manifiesto declara por versión si exige cambios en los proyectos (`none` o la lista de ficheros y operaciones, y si necesita IA). `omk update` solo escribe en un proyecto si alguna versión entre su sello y la nueva lo exige; un proyecto sin sello se trata como de antes y recibe lo de siempre. `scripts/check.sh` falla si la versión de `VERSION` no tiene entrada; `CONTRIBUTING.md` explica cómo se declara.
+- Pruebas: `tests/test_projects.sh` (registro, scan, registro corrupto, sello y registro en `omk init`) y, en `tests/test_update.sh`, varios proyectos sintéticos (`--dry-run`, `--here`, `--project`, sin cambios, con cambios, con IA, ruta inexistente y registro corrupto).
+
+### Cambiado
+- `omk update` ya no añade a `ORCHESTRATION.md` lo que le falte en un proyecto con sello: la skill `orca` lo lee de los valores por defecto (§0). Un proyecto sin sello recibe la puesta al día completa de siempre.
+- `project-changes.json` entra en el paquete de npm, en el zip de la release y en el ejecutable autónomo.
+
 ## [1.9.1] - 2026-12-03
 
 ### Corregido

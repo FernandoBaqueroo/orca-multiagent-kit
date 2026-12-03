@@ -107,11 +107,51 @@ Un solo comando pone al día todo lo que el kit instala, en este orden:
 
 1. **El kit**, según cómo lo instalaste. Con npm, si hay una versión posterior publicada, la instala y sigue con ella. Con el ejecutable, descarga el de la última release junto a sí mismo, comprueba que su SHA-256 es el del `.sha256` publicado y solo entonces se sustituye. Una copia suelta (un clon, el zip) no se toca: se actualiza como la obtuviste. `--offline` se salta este paso y reaplica la versión que ya tienes.
 2. **`~/.agents`**: lo mismo que `omk install`.
-3. **El proyecto de la carpeta actual**, si está preparado con el kit (tiene `ORCHESTRATION.md` o el bloque del kit en `AGENTS.md`): lo mismo que `omk init` y, además, añade a `ORCHESTRATION.md` las secciones y los campos que la plantilla tiene y tu fichero no. Solo añade: lo que escribiste no se cambia, no se mueve y no se borra, y cada campo nuevo entra junto a su vecino con el valor de la plantilla, para que lo revises (o se lo pidas al agente con «inicializa el proyecto»). La versión anterior queda en `~/.agents/backups/` (`omk restore <fecha>`). Al final del fichero queda un sello (`<!-- omk:plantilla … -->`) con los apartados de la plantilla que ya se le han ofrecido: lo que borres a propósito no vuelve, y en adelante solo entra lo que la plantilla estrene. `STACK.md` recibe el mismo trato, salvo que la primera vez solo se sella, porque su plantilla pide borrar lo que no aplique. `orca.yaml` y `.worktreeinclude` no se tocan si existen. `--no-project` se salta este paso.
+3. **Los proyectos del kit**, todos los registrados (`omk projects`, más abajo) y la carpeta actual si es del kit (tiene `ORCHESTRATION.md` o el bloque del kit en `AGENTS.md`). `~/.agents` se pone al día una sola vez, y después se recorre cada proyecto: solo se escribe en el que lo necesita (el sello y el manifiesto, más abajo) y se hace lo mismo que `omk init`. Un proyecto sin sello (de antes de esta versión) recibe además lo de siempre: se añaden a `ORCHESTRATION.md` las secciones y los campos que la plantilla tiene y tu fichero no. Solo añade: lo que escribiste no se cambia, no se mueve y no se borra, y cada campo nuevo entra junto a su vecino con el valor de la plantilla, para que lo revises (o se lo pidas al agente con «inicializa el proyecto»). La versión anterior queda en `~/.agents/backups/` (`omk restore <fecha>`). Al final del fichero queda un sello (`<!-- omk:plantilla … -->`) con los apartados de la plantilla que ya se le han ofrecido: lo que borres a propósito no vuelve. `STACK.md` recibe el mismo trato, salvo que la primera vez solo se sella, porque su plantilla pide borrar lo que no aplique. `orca.yaml` y `.worktreeinclude` no se tocan si existen. Nunca hace commits ni push en los proyectos. `--here` solo pone al día la carpeta actual, `--project <ruta>` solo esa ruta y `--no-project` ninguno.
 4. **Los hooks de reparto de Claude Code**, si usas Claude Code: en `~/.claude/settings.json` y en el `.claude/settings.json` del proyecto quedan dos hooks del kit (`UserPromptSubmit` y `PostToolUse` sobre `ExitPlanMode`) que recuerdan al agente que un trabajo con 2 o más entregables pasa por la skill `orca` antes de editar. Es lo que hace que la orquestación se dispare con un prompt o un plan, y no solo con spec-kit. Se fusionan sin tocar tus otros hooks ni ajustes, con copia; un `settings.json` que no sea JSON válido no se toca. `--no-hooks` u `OMK_NO_HOOKS=1` los omiten. En la configuración global va además la **puerta obligatoria** (`~/.agents/hooks/orca-gate.cjs`): tras cargar la skill `orca`, Claude Code no edita el proyecto hasta que el veredicto `ORCA: …` esté registrado y, si reparte, hasta que respondas al plan de rondas. `omk gate off` la apaga sin tocar los recordatorios, `omk gate on` la vuelve a encender y `omk gate status` dice cómo está. Detalle en [`ORQUESTADOR.md`](ORQUESTADOR.md) §9. Una vez repartido, lo mecánico del run (estado, rondas, worktrees, alcance, merge y limpieza) lo hace `omk run` en vez del agente de memoria ([`ORQUESTADOR.md`](ORQUESTADOR.md) §10; `omk run help`).
 5. **El plugin de Orca**, si está instalado y Orca está abierto: lo deja en la versión del kit. Si la versión nueva necesita tu aprobación, la pide como `omk plugin install` (`--yes` la da de antemano; sin respuesta en 10 minutos cuenta como «no»). No abre Orca ni instala un plugin que no tenías: eso es `omk setup`. `--no-plugin` se salta este paso.
 
-`--dry-run` enseña lo que haría sin escribir nada. Desde Orca es el botón *Actualizar kit* del panel, que enseña la salida y te deja aprobar el plugin sin ir al terminal ([`PLUGIN-ORCA.md`](PLUGIN-ORCA.md#acción-en-curso)).
+`--dry-run` enseña lo que haría sin escribir nada (también en cada proyecto). Desde Orca es el botón *Actualizar kit* del panel, que enseña la salida y te deja aprobar el plugin sin ir al terminal ([`PLUGIN-ORCA.md`](PLUGIN-ORCA.md#acción-en-curso)).
+
+### Todos tus proyectos (`omk projects` y `omk update`)
+El kit apunta en `~/.agents/projects.json` (o `$AGENT_KIT_HOME/projects.json`) los proyectos que has preparado, para que `omk update` los ponga al día todos y no solo el de la carpeta donde estás. Cada entrada guarda la **ruta absoluta**, el **nombre** (la carpeta), la **versión del kit aplicada** y la **rama preferida** (vacía; la usa la skill de actualización). Nada más: ni contenido de los proyectos ni datos personales. Se escribe de forma atómica, y si el fichero está corrupto el kit lo avisa, lo trata como vacío y, antes de reescribirlo, deja una copia `projects.json.corrupt-<fecha>`.
+
+| Comando | Qué hace |
+|---|---|
+| `omk projects` (o `list`) | Ruta, versión aplicada y si la carpeta existe |
+| `omk projects add [ruta]` | Registra un proyecto del kit (por defecto, la carpeta actual) |
+| `omk projects remove <ruta>` | Lo quita del registro; la carpeta no se toca |
+| `omk projects scan <carpeta> [--depth N] [--yes]` | Busca proyectos del kit (mismo criterio que `omk update`) hasta N niveles (3 por defecto, máximo 8), sin seguir enlaces ni entrar en `node_modules` ni `.git`, y pregunta antes de registrarlos |
+
+`omk init` y `omk update` registran solos la carpeta donde se ejecutan. Si una carpeta registrada ya no existe, `omk update` lo dice (`no encontrado`) y propone `omk projects remove`, pero no la quita solo.
+
+```
+$ omk projects
+
+  ◆ Proyectos registrados (3)
+  ✓ ~/dev/tienda  v1.9.1  existe
+  ✓ ~/dev/api  v1.9.1  existe
+  ✗ ~/dev/blog  v1.9.1  no existe
+      › ~/dev/blog ya no existe: omk projects remove "~/dev/blog"
+```
+
+**`omk update` sobre todos.** Actualiza lo global una vez y recorre los proyectos. Con varios proyectos enseña el plan y pide tu «sí» (`--yes` lo da de antemano; sin terminal y sin `--yes` solo pone al día lo global y sale con error). `--dry-run` enseña lo que cambiaría en cada proyecto sin escribir nada. Cada proyecto acaba en una de estas líneas: `nada que hacer`, `actualizado (n ficheros)`, `necesita IA: kit-init` o `no encontrado`; el resumen final dice «N proyectos no necesitan nada, M sí».
+
+```
+$ omk update --dry-run
+
+  ◆ Proyectos (3)
+  = tienda  nada que hacer  ~/dev/tienda
+  ~ api  se actualizaría (sin sello del kit: actualización completa)  ~/dev/api
+  ✗ blog  no encontrado  ~/dev/blog
+      › omk projects remove "~/dev/blog" (no se borra del registro solo)
+  …
+  · 1 proyecto no necesita nada, 1 sí, 1 no encontrado
+```
+
+**Cuándo toca un proyecto: el sello y `project-changes.json`.** El bloque del kit en `AGENTS.md` lleva el sello `<!-- omk:project vX.Y.Z -->`: la versión del kit con la que se puso al día el proyecto (lo escribe `install.sh`, `omk init` y `omk update`). El manifiesto `project-changes.json`, en la raíz del kit, declara por versión si exige cambios en los proyectos: `"changes": "none"`, o una lista de `{ op, file, ai, note }` con la operación (`block`: regenerar el bloque de `AGENTS.md` y `CLAUDE.md` · `create`: crear lo que falte · `sync`: poner al día una plantilla · `hooks`: los de `.claude/settings.json` · `manual`: nada automático) y si necesita la IA. `omk update` solo escribe en un proyecto si alguna versión posterior a su sello y hasta la del kit declara cambios; si no, no toca ni un byte (ni siquiera el sello). Si alguno de esos cambios necesita la IA, el sello no avanza y `omk update` avisa «necesita IA: kit-init» cada vez, hasta que se ejecuta `kit-init` en el agente. Un proyecto **sin sello** es de antes del manifiesto: recibe lo de siempre y queda sellado.
+
+**Lo que le falte a `ORCHESTRATION.md` no se copia.** En un proyecto con sello, `omk update` no añade secciones ni campos a `ORCHESTRATION.md` (eso solo lo hace con los proyectos sin sello, o si una versión declara `sync` sobre él): la skill `orca` lo lee (§0) y, si falta un valor, usa el por defecto que ella misma deduce (2 workers, 10 capturas, rama padre de `origin`, proveedores instalados…) y lo dice en una línea del plan. Lo que sí necesita el campo escrito, como `omk team set`, pide «regenérala con kit-init».
 
 ### Después de instalar
 - **Reinicia** Claude Code y Antigravity (y Codex o Copilot si los usas).

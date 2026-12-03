@@ -64,6 +64,8 @@ Cargo.lock
 ## 5. No delegar nunca
 - Migraciones destructivas y facturación.
 EOF
+  # Un proyecto de antes del manifiesto: su AGENTS.md no lleva el sello de versión.
+  if [ -f "$P/AGENTS.md" ]; then grep -v 'omk:project v' "$P/AGENTS.md" > "$W/sin-sello" || true; cp "$W/sin-sello" "$P/AGENTS.md"; fi
 }
 # sync <plantilla> <fichero>: lo añadido, una línea por apartado, y el fichero ya puesto al día.
 # SYNC_FIRST=stamp: la primera vez (sin sello) no añade nada y solo sella, como con STACK.md.
@@ -124,7 +126,7 @@ check "deja copia de lo que había"                     'said "omk restore" && [
 check "actualiza el plugin de Orca instalado"          'called "plugin update $KEY" && grep -q "\"version\": \"$PV\"" "$STATE" && said "Kit al día"'
 check "no abre Orca ni reinstala el plugin"            '! called "open" && ! called "plugin install"'
 cp "$F" "$W/antes"
-check "repetirlo no cambia el proyecto ni el plugin"   'update && cmp -s "$F" "$W/antes" && said "ya tiene todos los apartados" && [ "$(grep -cF "plugin update" "$STATE.calls")" = 1 ] && said "ya estaba instalado"'
+check "repetirlo no cambia el proyecto ni el plugin"   'update && cmp -s "$F" "$W/antes" && said "1 proyecto no necesita nada, 0 sí" && ! said "Plantillas del proyecto" && [ "$(grep -cF "plugin update" "$STATE.calls")" = 1 ] && said "ya estaba instalado"'
 
 echo "== omk install tras el update de una versión anterior (lo que lanza el omk update de la v1.6.0)"
 # El omk update de la v1.6.0 instala el paquete nuevo y termina con «omk install»: con ~/.agents aún en la
@@ -148,7 +150,7 @@ gitq() { git -C "$G" -c user.name=t -c user.email=t@t "$@" >/dev/null 2>&1; }
 gitq add -A; gitq commit -qm base
 # El ORCHESTRATION.md de antes: update le añade apartados y crea los demás ficheros del kit.
 old_project; cp "$F" "$G/ORCHESTRATION.md"; gitq commit -qam "ficha antigua"
-update_in() { (cd "$1" && HOME="$H" USERPROFILE="$(wpath "$H")" node "$ROOT/bin/omk.js" update --offline --agents claude "${@:2}") </dev/null >"$OUT" 2>&1; }
+update_in() { (cd "$1" && HOME="$H" USERPROFILE="$(wpath "$H")" node "$ROOT/bin/omk.js" update --offline --agents claude --here "${@:2}") </dev/null >"$OUT" 2>&1; }
 check "lista lo que el update dejó sin commitear"      'update_in "$G" --no-plugin && said "Ficheros del kit sin commitear" && said "ORCHESTRATION.md" && said "AGENTS.md" && said "un worktree nuevo solo trae lo commiteado" && ! said "app.txt"'
 gitq add -A; gitq commit -qm "kit al día"
 check "con todo commiteado no avisa"                   'update_in "$G" --no-plugin && ! said "Ficheros del kit sin commitear"'
@@ -170,7 +172,7 @@ old_project; cp "$F" "$W/antes"
 check "--no-project no toca el proyecto"               'update --no-project --no-plugin && cmp -s "$F" "$W/antes" && ! said "Plantillas del proyecto"'
 check "--dry-run no escribe nada"                      'update --dry-run --no-plugin && cmp -s "$F" "$W/antes" && said "se añadirían" && said "Simulación"'
 P="$W/otra"; mkdir -p "$P"
-check "una carpeta que no es del kit no se prepara"    'update --no-plugin && [ -z "$(ls -A "$P")" ] && said "no es un proyecto preparado con el kit"'
+check "una carpeta que no es del kit no se prepara"    'update --here --no-plugin && [ -z "$(ls -A "$P")" ] && said "no es un proyecto preparado con el kit"'
 P="$W/proj"
 
 echo "== hooks de reparto de Claude Code (bin/hooks.js)"
@@ -197,6 +199,74 @@ rm -f "$SET"
 check "--no-hooks no los pone"                         'update --no-project --no-plugin --no-hooks && [ ! -e "$SET" ] && ! said "Puerta de reparto"'
 check "OMK_NO_HOOKS=1 tampoco"                         'OMK_NO_HOOKS=1 update --no-project --no-plugin && [ ! -e "$SET" ]'
 check "--dry-run dice lo que haría y no escribe"       'update --no-project --no-plugin --dry-run && [ ! -e "$SET" ] && said "se añadirían a"'
+
+echo "== omk update de todos los proyectos registrados (project-changes.json)"
+# Un kit de pruebas: las plantillas de verdad y un manifiesto con versiones que aún no existen, con el install.sh de verdad
+# (tests/fixtures/update-driver.js). 1.10.0 cambia el bloque de AGENTS.md; 1.11.0 solo pide IA.
+K="$W/kit"; mkdir -p "$K"; cp -R "$ROOT/templates" "$K/templates"
+cat > "$K/project-changes.json" <<'JSON'
+{ "versions": {
+  "1.9.1":  { "changes": "none" },
+  "1.10.0": { "changes": [ { "op": "block", "file": "AGENTS.md", "ai": false, "note": "sello" } ] },
+  "1.10.1": { "changes": "none" },
+  "1.11.0": { "changes": [ { "op": "manual", "file": "STACK.md", "ai": true, "note": "revisar §6" } ] }
+} }
+JSON
+H2="$W/home2"; mkdir -p "$H2/.claude"
+REG2="$H2/.agents/projects.json"
+M="$W/multi"; mkdir -p "$M"
+# multi <carpeta> <versión del kit> [opciones]: omk update con ese kit, desde esa carpeta y con el $HOME de esta sección.
+multi() { (cd "$1" && HOME="$H2" USERPROFILE="$(wpath "$H2")" node "$ROOT/tests/fixtures/update-driver.js" "$(wpath "$K")" "$2" "$(wpath "$H2/.agents")" --offline --agents claude --no-plugin --no-hooks "${@:3}") </dev/null >"$OUT" 2>&1; }
+# omk2 <argumentos>: omk con el $HOME de esta sección.
+omk2() { (cd "$M" && HOME="$H2" USERPROFILE="$(wpath "$H2")" node "$ROOT/bin/omk.js" "$@") </dev/null >"$OUT" 2>&1; }
+# proj <nombre> <sello>: un proyecto del kit sintético; sin sello es de antes del manifiesto.
+proj() {
+  mkdir -p "$M/$1"; printf '# ORCHESTRATION.md\n\n## 1. Reparto\n- Máximo de workers simultáneos: 5\n' > "$M/$1/ORCHESTRATION.md"
+  { printf '<!-- AGENTS:BEGIN project -->\n'; if [ -n "$2" ]; then printf '<!-- omk:project v%s -->\n' "$2"; fi
+    printf '# Reglas del proyecto\n\n## Overrides de este proyecto\n-\n<!-- AGENTS:END -->\n'; } > "$M/$1/AGENTS.md"
+}
+tree_of() { (cd "$1" && find . -type f -exec cksum {} + | LC_ALL=C sort); }
+seal_of() { sed -n 's/^<!-- omk:project v\(.*\) -->$/\1/p' "$M/$1/AGENTS.md"; }
+# shellcheck disable=SC2016  # el $ es de JavaScript
+reg_version() { node -e 'const e=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).projects.find((p)=>p.name===process.argv[2]);console.log(e?e.version:"-")' "$(wpath "$REG2")" "$1"; }
+# shellcheck disable=SC2016  # el $ es de JavaScript
+reg_count() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).projects.length)' "$(wpath "$REG2")"; }
+proj pa 1.10.1; proj pb 1.10.0; proj pc 1.9.1; proj pd ""; proj pe 1.10.1
+for n in pa pb pc pd pe; do omk2 projects add "$M/$n" >/dev/null; done
+rm -rf "$M/pe"
+printf '# ORCHESTRATION.md\n' > "$M/pc/ORCHESTRATION.md"
+cp -R "$M" "$W/multi-antes"
+
+check "--dry-run enseña qué cambiaría en cada proyecto" 'multi "$W" 1.10.1 --dry-run && said "Proyectos (5)" && said "pa  nada que hacer" && said "pb  nada que hacer" && said "pc  se actualizaría (AGENTS.md)" && said "pd  se actualizaría (sin sello del kit" && said "pe  no encontrado" && said "2 proyectos no necesitan nada, 2 sí, 1 no encontrado" && said "Simulación"'
+check "y no escribe nada: ni un byte en los proyectos ni en el registro" '[ "$(tree_of "$M")" = "$(tree_of "$W/multi-antes")" ] && [ ! -d "$H2/.agents/backups" ] && [ "$(reg_version pc)" = 1.9.1 ]'
+check "el registro de una ruta que no existe no se borra" 'grep -q "\"name\": \"pe\"" "$REG2"'
+check "con varios proyectos y sin terminal pide el «sí» y no toca ninguno" '! multi "$W" 1.10.1 && said "Repite con --yes" && [ "$(seal_of pc)" = 1.9.1 ] && [ -z "$(seal_of pd)" ] && [ "$(seal_of pa)" = 1.10.1 ]'
+check "--yes los pone al día: nada a los que no lo necesitan, sí a los demás" 'multi "$W" 1.10.1 --yes && said "pa  nada que hacer" && said "pc  actualizado (" && said "pd  actualizado (" && said "pe  no encontrado" && said "omk projects remove" && said "2 proyectos no necesitan nada, 2 sí, 1 no encontrado"'
+check "un proyecto que no necesita nada no cambia ni un byte" '[ "$(cd "$M" && find pa pb -type f -exec cksum {} + | LC_ALL=C sort)" = "$(cd "$W/multi-antes" && find pa pb -type f -exec cksum {} + | LC_ALL=C sort)" ]'
+check "el que sí, queda con el sello nuevo y conserva sus overrides" '[ "$(seal_of pc)" = 1.10.1 ] && [ "$(seal_of pd)" = 1.10.1 ] && grep -q "AGENTS:BEGIN project" "$M/pc/AGENTS.md" && [ "$(grep -c "omk:project" "$M/pd/AGENTS.md")" = 1 ]'
+check "lo que le falte a ORCHESTRATION.md no se copia (con sello)" '[ "$(cat "$M/pc/ORCHESTRATION.md")" = "# ORCHESTRATION.md" ]'
+check "sin sello recibe lo de siempre: ORCHESTRATION.md al día y los ficheros del kit" 'grep -q "## 0. Autonomía" "$M/pd/ORCHESTRATION.md" && grep -q "simultáneos: 5" "$M/pd/ORCHESTRATION.md" && [ -f "$M/pd/STACK.md" ] && [ -f "$M/pd/orca.yaml" ]'
+check "el registro anota la versión aplicada y deja la del que no existe" '[ "$(reg_version pa)" = 1.10.1 ] && [ "$(reg_version pb)" = 1.10.1 ] && [ "$(reg_version pc)" = 1.10.1 ] && [ "$(reg_version pd)" = 1.10.1 ] && [ "$(reg_version pe)" = 1.10.1 ]'
+check "no hace commits ni deja git en los proyectos"   '[ ! -e "$M/pc/.git" ] && [ ! -e "$M/pd/.git" ]'
+cp -R "$M" "$W/multi-hecho"
+check "repetirlo: nadie necesita nada y no se escribe ni un byte" 'multi "$W" 1.10.1 --yes && said "4 proyectos no necesitan nada, 0 sí, 1 no encontrado" && [ "$(tree_of "$M")" = "$(tree_of "$W/multi-hecho")" ]'
+sed 's/omk:project v1.10.1/omk:project v1.9.1/' "$M/pc/AGENTS.md" > "$W/ag" && cp "$W/ag" "$M/pc/AGENTS.md"
+sed 's/omk:project v1.10.1/omk:project v1.9.1/' "$M/pd/AGENTS.md" > "$W/ag" && cp "$W/ag" "$M/pd/AGENTS.md"
+check "--here solo pone al día la carpeta actual"      'multi "$M/pc" 1.10.1 --here && said "pc  actualizado (" && ! said "pd  " && [ "$(seal_of pc)" = 1.10.1 ] && [ "$(seal_of pd)" = 1.9.1 ]'
+check "--project <ruta> solo esa ruta (sin importar la carpeta)" 'multi "$W" 1.10.1 --project "$(wpath "$M/pd")" && said "pd  actualizado (" && [ "$(seal_of pd)" = 1.10.1 ]'
+check "--project con una ruta que no existe falla sin tocar nada" '! multi "$W" 1.10.1 --project "$W/no-existe" && said "no existe o no es un proyecto preparado con el kit"'
+check "--here y --project no se combinan"              '! multi "$W" 1.10.1 --here --project "$W/multi/pa" && said "no se combinan"'
+check "--no-project y --here tampoco"                  '! multi "$W" 1.10.1 --no-project --here && said "no se combina"'
+check "--project sin ruta falla"                       '! multi "$W" 1.10.1 --project && said "--project pide la ruta"'
+cp -R "$M" "$W/multi-hecho2"
+check "una versión que pide IA no escribe y lo dice"   'multi "$W" 1.11.0 --yes --project "$(wpath "$M/pa")" && said "pa  necesita IA: kit-init" && said "v1.11.0 · manual STACK.md (necesita IA)" && [ "$(seal_of pa)" = 1.10.1 ] && [ "$(reg_version pa)" = 1.10.1 ]'
+check "...ni cambia un byte del proyecto, y lo repite cada vez" '[ "$(cd "$M" && find pa -type f -exec cksum {} + | LC_ALL=C sort)" = "$(cd "$W/multi-hecho2" && find pa -type f -exec cksum {} + | LC_ALL=C sort)" ] && multi "$W" 1.11.0 --yes --project "$(wpath "$M/pa")" && said "necesita IA: kit-init"'
+check "con --dry-run también lo enseña"                'multi "$W" 1.11.0 --dry-run --project "$(wpath "$M/pa")" && said "pa  necesita IA: kit-init"'
+printf '{ esto no es json' > "$REG2"
+check "un registro corrupto se avisa, se trabaja con la carpeta actual y se deja copia" 'multi "$M/pa" 1.10.1 && said "no es válido" && said "nada que hacer" && [ "$(ls "$H2/.agents" | grep -c "^projects.json.corrupt-")" = 1 ] && grep -q "\"name\": \"pa\"" "$REG2"'
+check "en una carpeta que no es del kit y sin registro no hace nada en proyectos" 'rm -f "$REG2" && multi "$W" 1.10.1 && said "no es un proyecto preparado con el kit" && [ ! -e "$REG2" ]'
+check "update registra la carpeta donde se ejecuta"    'multi "$M/pb" 1.10.1 && [ "$(reg_version pb)" = 1.10.1 ] && [ "$(reg_count)" = 1 ]'
+check "--dry-run no registra la carpeta actual"        'rm -f "$REG2" && multi "$M/pb" 1.10.1 --dry-run && [ ! -e "$REG2" ]'
 
 echo "== de dónde sale la versión nueva (bin/fetch.js)"
 check "una copia suelta del kit no consulta npm: lo dice y reaplica" '(cd "$P" && HOME="$H" USERPROFILE="$(wpath "$H")" node "$ROOT/bin/omk.js" update --agents claude --no-project --no-plugin) </dev/null >"$OUT" 2>&1 && said "no viene de npm ni es el ejecutable" && said "Kit al día"'
