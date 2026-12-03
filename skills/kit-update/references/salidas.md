@@ -22,6 +22,8 @@ api    · subido a chore/actualizar-kit-v1.10.0 / PR https://github.com/<dueño>
 web    · nada que hacer
 blog   · parado: árbol sucio (3 ficheros sin commitear)
 shop   · parado: rama divergente de origin/main
+docs   · commit local en chore/actualizar-kit-v1.10.0, sin subir
+lab    · sin commitear (a petición)
 old    · no encontrado (omk projects remove "<ruta>")
 ```
 Pendiente: <lo que espera una decisión del usuario, o «nada»>.
