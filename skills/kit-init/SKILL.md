@@ -7,6 +7,8 @@ description: Inicializa o migra un proyecto al Orca Multiagent Kit con un solo p
 
 No necesita terminal ni el instalador: copia desde `~/.agents/templates/`. Si esa carpeta no existe: `BLOCKED: Orca Multiagent Kit no está instalado globalmente` (`omk setup`, o `./install.sh` desde la carpeta del kit).
 
+La llama también la skill `kit-update` (`omk update` dice `necesita IA: kit-init` en un proyecto): entonces trabaja solo sobre ese proyecto, no hagas commit (lo hace `kit-update`, tras preguntar la rama) y deja el sello del paso 2.
+
 ## 1. Diagnóstico (solo lectura)
 Comprueba y anota en una línea cada uno:
 - `AGENTS.md`: falta | tiene bloque `AGENTS:BEGIN project` | tiene bloque antiguo `CSR:`/`MAW:` | contenido propio sin bloque.
@@ -18,6 +20,7 @@ Comprueba y anota en una línea cada uno:
 
 ## 2. Reglas del proyecto
 1. `AGENTS.md`: inserta al principio el bloque de `~/.agents/templates/AGENTS.md`. Si había un bloque antiguo `CSR:BEGIN project`, **migra** sus líneas de "Overrides de este proyecto" a la sección del bloque nuevo y elimina el bloque antiguo. Conserva todo el contenido que no esté en bloques.
+   **Sello**: la plantilla trae `<!-- omk:project vX.Y.Z -->` justo bajo la cabecera del bloque. Al copiarla, sustituye `vX.Y.Z` por la versión real del kit (`cat ~/.agents/AGENT_KIT_VERSION`, p. ej. `v1.10.0`); nunca dejes `vX.Y.Z` literal. Si el bloque ya tenía sello, actualízalo a esa versión al terminar todo lo que necesitaba IA: con el sello atrás `omk update` sigue avisando «necesita IA», y con `vX.Y.Z` literal no entiende la versión.
 2. `CLAUDE.md`: debe quedar con el bloque de `~/.agents/templates/CLAUDE.md` (`@AGENTS.md`). Si tenía reglas propias fuera de bloques, **no las borres**: proponlas como overrides en `AGENTS.md` (una pregunta) para que las vean todos los agentes.
 3. No crees ficheros de reglas por agente (`GEMINI.md`, `.cursor/rules/…`): todos leen `AGENTS.md`.
 
