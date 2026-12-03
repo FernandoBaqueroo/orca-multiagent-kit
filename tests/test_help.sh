@@ -79,6 +79,7 @@ helps "omk team"    team
 helps "omk budget"  budget
 helps "omk run"     run
 helps "omk usage"   usage
+helps "omk projects" projects
 
 echo "== la opción en cualquier posición, tras subcomandos y opciones"
 helps "omk update"  update --offline --yes --force
@@ -95,6 +96,10 @@ helps "omk budget"  budget recomendado --yes
 helps "omk budget"  budget set --max-workers 5 --yes
 helps "omk run"     run new demo
 helps "omk usage"   usage --since 7d
+helps "omk projects" projects scan "$P" --yes
+helps "omk projects" projects remove "$P"
+helps "omk update"  update --here --dry-run
+helps "omk update"  update --project "$P" --yes
 
 echo "== límites"
 check "--exit-marker: ayuda y salida=0"            'omk update --exit-marker --help && said "omk update" && said "[omk:fin] update salida=0" && untouched'

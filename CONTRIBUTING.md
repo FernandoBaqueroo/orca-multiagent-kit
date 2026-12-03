@@ -51,9 +51,15 @@ Un fichero nuevo en `rules/`, una fila en `rules/00-router.md` (disparador y cos
 - **MINOR**: nuevas skills, reglas, agentes soportados u opciones del instalador.
 - **PATCH**: correcciones y mejoras de texto que no cambian el comportamiento esperado.
 
+### ¿Esta versión toca los proyectos?
+Cada versión declara en `project-changes.json` (raíz) si exige cambios en los proyectos que usan el kit; `omk update` solo escribe en un proyecto si alguna versión entre su sello (`<!-- omk:project vX.Y.Z -->` en el bloque del kit de `AGENTS.md`) y la nueva lo exige.
+- Nada cambia en los proyectos (reglas globales, skills, CLI, plugin…): `"X.Y.Z": { "changes": "none" }`.
+- Cambia algo que vive en el proyecto (el bloque de `AGENTS.md` o `CLAUDE.md`, ficheros que se crean una vez, hooks de `.claude/settings.json`, plantillas): una lista de `{ "op", "file", "ai", "note" }`, con `op` = `block` · `create` · `sync` · `hooks` · `manual` y `ai: true` si lo cierra la skill `kit-init` y no `omk update`.
+- Mientras la versión no esté publicada, sus cambios van en la entrada `"unreleased"`; al publicarla se renombra a su versión. `scripts/check.sh` falla si la versión de `VERSION` no tiene entrada.
+
 ## Publicar una versión (mantenedores)
 
-1. Actualiza `VERSION`, `package.json`, la cabecera de `core/AGENTS.md`, el pie de `site/index.html` y mueve `[Unreleased]` a `[X.Y.Z] - AAAA-MM-DD` en `CHANGELOG.md`.
+1. Actualiza `VERSION`, `package.json`, la cabecera de `core/AGENTS.md`, el pie de `site/index.html` y mueve `[Unreleased]` a `[X.Y.Z] - AAAA-MM-DD` en `CHANGELOG.md`. Renombra `"unreleased"` a `"X.Y.Z"` en `project-changes.json` (o añade `"X.Y.Z": { "changes": "none" }` si no hay).
 2. `python3 scripts/banner.py assets && bash scripts/check.sh`.
 3. Commit `chore(release): vX.Y.Z` en una rama y abre un PR.
 4. Al fusionarlo, el workflow **Release** se lanza solo (detecta el cambio de `VERSION`): comprueba que coincide con `package.json`, ejecuta las pruebas, crea la release `vX.Y.Z` con el zip y `SHA256SUMS` y publica en npm con Trusted Publishing (sin tokens).

@@ -53,6 +53,32 @@ PV="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)"
 grep -q "<span id=\"ver\">v$V</span>" site/index.html || err "site/index.html: el pie no dice v$V"
 ok "versión $V"
 
+echo "== manifiesto de cambios en proyectos (project-changes.json: una entrada por versión)"
+if command -v node >/dev/null; then
+  node - "$V" <<'EOF' && ok "project-changes.json con entrada para v$V" || err "project-changes.json"
+const fs = require('fs')
+const { OPS } = require('./bin/projects.js')
+const problems = []
+let versions
+try { versions = JSON.parse(fs.readFileSync('project-changes.json', 'utf8')).versions } catch (e) { console.error(`  ${e.message}`); process.exit(1) }
+if (!versions || typeof versions !== 'object' || Array.isArray(versions)) { console.error('  falta "versions"'); process.exit(1) }
+if (!versions[process.argv[2]]) problems.push(`sin entrada para la versión ${process.argv[2]} (VERSION): declara "changes": "none" o la lista de cambios en los proyectos`)
+for (const [v, entry] of Object.entries(versions)) {
+  if (!/^\d+\.\d+\.\d+$/.test(v) && v !== 'unreleased') problems.push(`${v}: la clave debe ser una versión x.y.z o "unreleased"`)
+  const ch = entry && entry.changes
+  if (ch === 'none') continue
+  if (!Array.isArray(ch) || ch.length === 0) { problems.push(`${v}: "changes" es "none" o una lista no vacía`); continue }
+  for (const x of ch) {
+    if (!x || !OPS.includes(x.op)) problems.push(`${v}: op no válida (${OPS.join(', ')})`)
+    else if (x.op !== 'manual' && typeof x.file !== 'string') problems.push(`${v}: ${x.op} sin "file"`)
+    if (x && typeof x.ai !== 'boolean') problems.push(`${v}: "ai" debe ser true o false`)
+  }
+}
+problems.forEach((p) => console.error(`  ${p}`))
+process.exit(problems.length ? 1 : 0)
+EOF
+else ok "project-changes.json sin comprobar (no hay node)"; fi
+
 echo "== Olimpo (roles con nivel válido, modelos solo en models.md)"
 OL=skills/orca/references/olimpo.md
 NROL=0
