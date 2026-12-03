@@ -8,6 +8,8 @@
 // Consulta la última versión como mucho una vez al día, la guarda en <~/.agents>/state/update.json y solo
 // dice algo si hay una más nueva que la instalada. Nunca falla ni saca trazas: sin red, con un error o con
 // el tiempo agotado sale con 0 y sin texto. Apagarlo: omk update --notify off.
+// Variable de entorno opcional: OMK_REGISTRY_BASE cambia el registry que se consulta (solo HTTPS; HTTP solo
+// contra localhost o 127.0.0.1, para las pruebas).
 // Es .cjs a propósito: un package.json con "type": "module" en una carpeta superior no lo convierte en ESM.
 'use strict';
 
@@ -102,6 +104,17 @@ function isFresh(checkedAt, now) {
   return age >= 0 && age < DAY_MS;
 }
 
+/** Borra el cerrojo; `false` si no pudo (Windows lo bloquea un instante si algo lo tiene abierto): la consulta no falla por eso. */
+function dropLock(lock) {
+  try {
+    fs.rmSync(lock, { force: true });
+    return true;
+  } catch {
+    // Sin permiso o bloqueado: un cerrojo que se queda caduca solo a los 30 s.
+    return false;
+  }
+}
+
 /**
  * Cerrojo sencillo para que varias sesiones abiertas a la vez no consulten todas: el primero que crea el
  * fichero (`wx`) consulta; los demás usan lo guardado. Un cerrojo de más de 30 s es de una consulta que
@@ -118,7 +131,7 @@ function takeLock(agentsHome) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
-      return () => fs.rmSync(lock, { force: true });
+      return () => dropLock(lock);
     } catch (e) {
       if (e.code !== 'EEXIST') return () => {};
       let age = 0;
@@ -130,13 +143,17 @@ function takeLock(agentsHome) {
       }
       // Otra sesión pudo crearlo un instante después de que esta empezara: una edad algo negativa también es reciente.
       if (Math.abs(age) < LOCK_MS) return null;
-      fs.rmSync(lock, { force: true });
+      if (!dropLock(lock)) return null;
     }
   }
   return null;
 }
 
-/** La base del registry: la de npm, o la de OMK_REGISTRY_BASE solo si es HTTPS (o HTTP contra esta misma máquina, para las pruebas). */
+/**
+ * La base del registry: la de npm, o la de OMK_REGISTRY_BASE (un espejo o un registry propio) solo si es
+ * HTTPS. HTTP se admite únicamente contra esta misma máquina (localhost o 127.0.0.1), para las pruebas;
+ * cualquier otra cosa se ignora y se usa la de npm.
+ */
 function registryBase(env = process.env) {
   if (!env.OMK_REGISTRY_BASE) return REGISTRY;
   try {

@@ -187,13 +187,16 @@ function syncClaudeHooks(file, template, { dryRun = false, create = false, backu
 /**
  * omk update --notify on|off: pone (`on`) o quita (`off`) el hook SessionStart del kit en la configuración
  * global de Claude Code, sin tocar nada más. Devuelve 'added', 'removed', 'current', 'invalid', 'link',
- * 'unsafe' (no hay ruta segura para la orden) o 'none' (no hay configuración de Claude Code).
+ * 'unsafe' (no hay ruta segura para la orden), 'nolauncher' (el lanzador o el omk instalado no existe: no se
+ * repone el hook) o 'none' (no hay configuración de Claude Code).
  */
 function setSessionHook({ agentsHome, omkBinary = null, on, dryRun = false }) {
   const dir = claudeDir();
   if (!fs.existsSync(dir)) return 'none';
   const command = on ? sessionCommand({ agentsHome, omkBinary }) : null;
   if (on && command === null) return 'unsafe';
+  // Reponer una orden que apunta a algo que no está daría un «hook failed» en cada sesión.
+  if (on && !fs.existsSync(command.startsWith('node ') ? path.join(agentsHome, 'hooks', 'omk-notice.cjs') : omkBinary)) return 'nolauncher';
   const { makeBackup } = require('./backup');
   const { backup } = makeBackup(agentsHome);
   const hooks = on ? { SessionStart: [sessionEntry(command)] } : {};

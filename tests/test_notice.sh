@@ -225,6 +225,8 @@ check "omk update no lo vuelve a poner mientras esté off" 'omk_update && [ "$(s
 check "--notify off otra vez no cambia nada"           'omk --notify off && cmp -s "$SET" "$W/antes"'
 check "--notify on lo restaura"                        'omk --notify on && [ "$(session_hooks "$SET")" = "kit=1 otros=1" ] && grep -q "puesto" "$OUT"'
 check "y omk update lo deja como está"                 'cp "$SET" "$W/antes" && omk_update && cmp -s "$SET" "$W/antes"'
+check "N3: --notify on sin el lanzador no repone el hook y lo dice" 'omk --notify off && mv "$AH/hooks/omk-notice.cjs" "$W/lanzador.bak" && omk --notify on && [ "$(session_hooks "$SET")" = "kit=0 otros=1" ] && grep -q "No encuentro el lanzador" "$OUT"'
+check "N3: con el lanzador de vuelta, --notify on lo repone" 'mv "$W/lanzador.bak" "$AH/hooks/omk-notice.cjs" && omk --notify on && [ "$(session_hooks "$SET")" = "kit=1 otros=1" ]'
 check "con off y sin settings.json no lo crea"         'rm -f "$SET" && omk --notify off && [ ! -e "$SET" ]'
 omk --notify on
 

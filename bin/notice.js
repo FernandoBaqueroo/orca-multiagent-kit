@@ -36,6 +36,7 @@ function setNotify({ value, standalone, agentsHome, version, out }) {
     removed: 'Hook SessionStart del kit quitado de la configuración global de Claude Code (omk update no lo vuelve a poner).',
     invalid: 'El settings.json de Claude Code no tiene la forma esperada: no lo toco. Quita o copia a mano el hook SessionStart del kit.',
     link: 'El settings.json de Claude Code es un enlace: no lo toco. Quita o copia a mano el hook SessionStart del kit.',
+    nolauncher: 'No encuentro el lanzador del aviso (~/.agents/hooks/omk-notice.cjs, o el omk instalado): no pongo el hook. Ejecuta omk install y repite omk update --notify on.',
     unsafe: 'No hay una ruta segura a node ni a omk para el hook SessionStart: no lo pongo.',
   }[hook];
   if (detail) out(`${detail}\n`);
