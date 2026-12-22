@@ -72,7 +72,7 @@ Comprobado contra `orca skills get orchestration` y el `--help` de cada subcoman
 | «Ficheros ⊆ `write`», revisado a ojo | `git diff --name-only <base>...<rama>` contra `write`, y contraste de tres listas: git, `files:` del informe y `--files-modified` de Orca |
 | Merge directo; conflicto al final | Ensayo con `git merge-tree --write-tree` (git ≥2.38) antes de tocar el árbol; alternativa `--no-commit` + `--abort` |
 | Orden: prioridad → dependencias | Orden topológico por `depends_on` → prioridad → menos `shared` → diff más pequeño |
-| Revisión cruzada citada en la plantilla, sin proceso | Proceso definido: otro proveedor revisa el diff sin editar. La pide el nivel del circuito, no la talla: siempre en reforzado (auth, permisos, cripto, pagos, migraciones) y, en estándar, en piezas compartidas |
+| Revisión cruzada citada en la plantilla, sin proceso | Proceso definido: otro proveedor revisa el diff sin editar. La pide el nivel del circuito, no la talla: siempre en reforzado (auth, permisos, cripto, pagos, migraciones) y, en estándar, en piezas compartidas. «Revisión cruzada: nunca» no vale en reforzado: se ignora y `omk run plan` avisa |
 | Gate del conjunto falla ⇒ «arréglalo» | Localizar la unidad culpable con `git revert -m 1 --no-commit` + `git revert --abort`; arreglo pequeño lo hace el coordinador, grande vuelve como `rework` |
 | Sin forma de deshacer una unidad | `git revert -m 1 <merge>` (estado `reverted`); nunca `reset` de la rama de integración |
 | `[x]` en `tasks.md` por unidad | `[x]` exactamente en las `T###` del `source` |

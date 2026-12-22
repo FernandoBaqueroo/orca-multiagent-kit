@@ -62,6 +62,11 @@ check "--json es JSON con rondas, unidades y worth"               'omk plan $RUN
 check "ORCHESTRATION.md: un write sobre un shared sin declarar es error (salida 1)" 'printf "## 2. Shared\n\`\`\`\npackage.json\nsrc/uno/**\n\`\`\`\n" > "$R/ORCHESTRATION.md"; ! omk plan $RUN && grep -q "RISK: error.*U1: write solapa el fichero shared «src/uno/\*\*»" "$OUT"'
 check "--orchestration apunta a otro fichero"                     'printf "## 2. Shared\n\`\`\`\n# nada\n\`\`\`\n" > "$W/otro.md"; omk plan $RUN --orchestration "$W/otro.md" && ! grep -q "RISK: error" "$OUT"'
 check "--orchestration inexistente sale con 2"                    'omk plan $RUN --orchestration "$W/no-existe.md"; [ $? -eq 2 ]'
+printf '## 1. Reparto\n- Revisión cruzada (otro proveedor revisa el diff): nunca\n' > "$W/nunca.md"
+cp "$D/units.md" "$W/units.bak"
+printf '\n### UNIT: U9 — cobro\n- write: [src/nueve/a.js]\n- acceptance:\n  - cobra\n- verify: [npm test]\n- depends_on: []\n- notes: nivel: reforzado — pagos\n' >> "$D/units.md"
+check "«Revisión cruzada: nunca» se ignora en una unidad reforzada, con aviso" 'omk plan $RUN --orchestration "$W/nunca.md" && grep -q "RISK: aviso: U9: falta review: cross (nivel reforzado; «Revisión cruzada: nunca» se ignora" "$OUT"'
+cp "$W/units.bak" "$D/units.md"
 rm -f "$R/ORCHESTRATION.md"
 check "un run sin units.md lo dice"                               'mkdir -p "$R/.work/runs/20261113-vacio" && ! omk plan 20261113-vacio && grep -q "no existe" "$W/err.txt"'
 check "un id que sale de .work/runs se rechaza con 2"             'omk plan ../fuera; [ $? -eq 2 ]'

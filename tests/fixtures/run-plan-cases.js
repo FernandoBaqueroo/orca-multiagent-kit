@@ -144,6 +144,15 @@ check('avisos: la revisión cruzada la pide el nivel del circuito que abre notes
   assert.equal(crossWarning({ size: 'L' }), null); // units.md anterior al circuito: no se rompe
 });
 
+check('avisos: con «nunca», el nivel reforzado exige la cruzada igual y el estándar no la pide', () => {
+  const warnings = (extra) => analyze(unit('U1', extra), ['package.json'], '20261113-t', true).warnings.map((w) => w.message).join('\n');
+  const hardened = { notes: 'nivel: reforzado — pagos' };
+  assert.match(warnings(hardened), /U1: falta review: cross \(nivel reforzado; «Revisión cruzada: nunca» se ignora/);
+  assert.match(warnings({ ...hardened, review: 'cross' }), /U1: la revisión cruzada se exige igual .*«Revisión cruzada: nunca» se ignora/);
+  assert.match(warnings({ role: 'Ariadna' }), /falta review: cross \(rol Ariadna/);
+  assert.equal(warnings({ notes: 'nivel: estándar — dependencias', shared: '[package.json]' }), '');
+});
+
 check('compensa: dos M disjuntas (ahorro 40, coste 15), no con poco ahorro, sí en empate', () => {
   const r = plan([unit('U1', { size: 'M' }), unit('U2', { size: 'M' })]);
   assert.deepEqual([r.worth.saving, r.worth.cost, r.worth.verdict], [40, 15, 'sí']);

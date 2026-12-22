@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { RunError, parseArgs, runDir } = require('./util');
 const { parseUnits } = require('./units');
+const { readTeam, isCrossNever } = require('../team');
 
 const WILDCARD = /[*?[{]/;
 const SIZE_MINUTES = { S: 15, M: 40, L: 90 };
@@ -228,17 +229,20 @@ function computeWorth(rows) {
   return { saving, cost, verdict, reason };
 }
 
-/** Por qué la unidad exige revisión cruzada (units.md §Reglas del formato), o null. Decide el riesgo, no la talla. */
+/**
+ * Por qué la unidad exige revisión cruzada (units.md §Reglas del formato), o null. Decide el riesgo, no la
+ * talla. `strict`: nivel reforzado, donde la ficha no puede desactivarla con «nunca».
+ */
 function crossReason(fields) {
-  if (CROSS_ROLES.has(String(fields.role || '').toLowerCase())) return 'rol Ariadna/Perséfone';
+  if (CROSS_ROLES.has(String(fields.role || '').toLowerCase())) return { why: 'rol Ariadna/Perséfone', strict: true };
   const level = CIRCUIT_LEVEL.exec(String(fields.notes || '').normalize('NFC'))?.[1].toLowerCase();
-  if (level === 'reforzado') return 'nivel reforzado';
-  if (level && level !== 'directo' && (fields.shared || []).length) return 'nivel estándar con piezas compartidas';
+  if (level === 'reforzado') return { why: 'nivel reforzado', strict: true };
+  if (level && level !== 'directo' && (fields.shared || []).length) return { why: 'nivel estándar con piezas compartidas', strict: false };
   return null;
 }
 
 /** Todo el cálculo, sin tocar disco: {run, units, rounds, errors, warnings, worth}. */
-function analyze(text, shared = [], run = null) {
+function analyze(text, shared = [], run = null, crossNever = false) {
   const { units, problems } = parseUnits(text);
   const errors = problems.map((p) => ({ unit: null, line: p.line, message: p.message }));
   const warnings = [];
@@ -278,7 +282,10 @@ function analyze(text, shared = [], run = null) {
     if (size === 'S' && row.round >= 1 && sameRound > 1) warn(row, 'talla S en una ronda con otras: agrúpala o hazla inline');
     const { fields } = units.find((u) => u.id === row.id);
     const reason = crossReason(fields);
-    if (reason && fields.review !== 'cross') warn(row, `falta review: cross (${reason})`);
+    if (!reason || (crossNever && !reason.strict)) continue;
+    const ignored = crossNever ? '; «Revisión cruzada: nunca» se ignora en nivel reforzado' : '';
+    if (fields.review !== 'cross') warn(row, `falta review: cross (${reason.why}${ignored})`);
+    else if (ignored) warn(row, `la revisión cruzada se exige igual (${reason.why}${ignored})`);
   }
 
   const last = Math.max(0, ...table.map((row) => row.round || 0));
@@ -318,11 +325,15 @@ function run(sub, args, ctx) {
   if (!fs.existsSync(unitsFile)) throw new RunError(`no existe ${unitsFile}: escribe las unidades antes de planificar`);
 
   let shared = [];
+  let crossNever = false;
   const orchestration = options.orchestration ? path.resolve(ctx.cwd, options.orchestration) : path.join(ctx.root, 'ORCHESTRATION.md');
-  if (fs.existsSync(orchestration)) shared = parseShared(fs.readFileSync(orchestration, 'utf8'));
-  else if (options.orchestration) throw new RunError(`no existe ${orchestration}`, 2);
+  if (fs.existsSync(orchestration)) {
+    const sheet = fs.readFileSync(orchestration, 'utf8');
+    shared = parseShared(sheet);
+    crossNever = isCrossNever(readTeam(sheet).cross);
+  } else if (options.orchestration) throw new RunError(`no existe ${orchestration}`, 2);
 
-  const result = analyze(fs.readFileSync(unitsFile, 'utf8'), shared, id);
+  const result = analyze(fs.readFileSync(unitsFile, 'utf8'), shared, id, crossNever);
   console.log(options.json ? JSON.stringify(result, null, 2) : renderText(result));
   return result.errors.length ? 1 : 0;
 }
