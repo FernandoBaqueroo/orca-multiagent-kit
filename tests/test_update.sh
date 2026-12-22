@@ -262,6 +262,17 @@ cp -R "$M" "$W/multi-hecho2"
 check "una versión que pide IA no escribe y lo dice"   'multi "$W" 1.11.0 --yes --project "$(wpath "$M/pa")" && said "pa  necesita IA: kit-init" && said "v1.11.0 · manual STACK.md (necesita IA)" && [ "$(seal_of pa)" = 1.10.1 ] && [ "$(reg_version pa)" = 1.10.1 ]'
 check "...ni cambia un byte del proyecto, y lo repite cada vez" '[ "$(cd "$M" && find pa -type f -exec cksum {} + | LC_ALL=C sort)" = "$(cd "$W/multi-hecho2" && find pa -type f -exec cksum {} + | LC_ALL=C sort)" ] && multi "$W" 1.11.0 --yes --project "$(wpath "$M/pa")" && said "necesita IA: kit-init"'
 check "con --dry-run también lo enseña"                'multi "$W" 1.11.0 --dry-run --project "$(wpath "$M/pa")" && said "pa  necesita IA: kit-init"'
+# El manifiesto de verdad, con lo que aún no está publicado como una versión futura, sobre un proyecto
+# tal como lo dejó la 1.11.0: ORCHESTRATION.md sellado sin la viñeta de quién confirma el plan.
+KR="$W/kit-real"; mkdir -p "$KR"; cp -R "$ROOT/templates" "$KR/templates"
+node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const u=m.versions.unreleased;if(u){m.versions["99.0.0"]=u;delete m.versions.unreleased}fs.writeFileSync(process.argv[2],JSON.stringify(m))' "$(wpath "$ROOT/project-changes.json")" "$(wpath "$KR/project-changes.json")"
+proj pf 1.11.0
+grep -v 'Nadie confirma su propio plan' "$TPL" > "$W/tpl-1.11.0.md"
+cp "$W/tpl-1.11.0.md" "$M/pf/ORCHESTRATION.md"; sync "$W/tpl-1.11.0.md" "$M/pf/ORCHESTRATION.md"
+multi_real() { (cd "$W" && HOME="$H2" USERPROFILE="$(wpath "$H2")" node "$ROOT/tests/fixtures/update-driver.js" "$(wpath "$KR")" 99.0.0 "$(wpath "$H2/.agents")" --offline --agents claude --no-plugin --no-hooks --project "$(wpath "$M/pf")" "$@") </dev/null >"$OUT" 2>&1; }
+check "a un proyecto sellado en 1.11.0 se le ofrecen AGENTS.md y ORCHESTRATION.md" 'multi_real --dry-run && said "pf  se actualizaría (AGENTS.md, ORCHESTRATION.md)" && ! grep -q "Nadie confirma su propio plan" "$M/pf/ORCHESTRATION.md"'
+check "y los recibe: la regla 5 y la viñeta de §0"    'multi_real --yes && said "pf  actualizado (" && grep -q "Nadie confirma su propio plan" "$M/pf/ORCHESTRATION.md" && grep -q "Nadie confirma su propio plan" "$M/pf/AGENTS.md" && [ "$(seal_of pf)" = 99.0.0 ]'
+
 printf '{ esto no es json' > "$REG2"
 check "un registro corrupto se avisa, se trabaja con la carpeta actual y se deja copia" 'multi "$M/pa" 1.10.1 && said "no es válido" && said "nada que hacer" && [ "$(ls "$H2/.agents" | grep -c "^projects.json.corrupt-")" = 1 ] && grep -q "\"name\": \"pa\"" "$REG2"'
 check "en una carpeta que no es del kit y sin registro no hace nada en proyectos" 'rm -f "$REG2" && multi "$W" 1.10.1 && said "no es un proyecto preparado con el kit" && [ ! -e "$REG2" ]'

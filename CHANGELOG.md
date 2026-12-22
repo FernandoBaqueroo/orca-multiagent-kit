@@ -5,6 +5,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Seguridad
+- `omk setup`, `omk plugin`, `omk install` y `omk update` ya no pueden ejecutar un `orca` plantado en el proyecto (carpeta actual en Windows, o entradas relativas o del proyecto en el `PATH`): buscan Orca por ruta absoluta, primero en su instalación habitual, y lo lanzan desde tu carpeta de usuario.
+
+### Cambiado
+- «Revisión cruzada: nunca» ya no vale en nivel reforzado: se ignora y se avisa (`omk run plan`, `omk team` y panel del plugin).
+- **El plan de rondas lo puede confirmar el agente que dio la orden**, si el usuario ya había ordenado el trabajo y la ficha no cambia su alcance ni sus límites; queda registrado quién confirmó (`confirm1`). Nadie confirma su propio plan. En una sesión directa, un trabajo nuevo o autonomía `manual` sigue confirmando el usuario, igual que el merge final y la limpieza.
+
 ## [1.11.0] - 2026-12-22
 
 Plugin de Orca v0.10.1 (la revisión cruzada de la pestaña *Equipo* dice «por nivel del circuito»).
