@@ -6,6 +6,7 @@
       "changes": [
         { "op": "block", "file": "AGENTS.md", "ai": false, "note": "el bloque del kit lleva el sello de versión (omk:project)" }
       ]
-    }
+    },
+    "1.11.0": { "changes": "none" }
   }
 }
