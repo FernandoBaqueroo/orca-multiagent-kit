@@ -6,8 +6,9 @@
 ## 0. Autonomía
 - Nivel: semi        <!-- manual | semi | auto -->
   - manual: confirmas el plan de rondas, cada ronda, cada merge y la limpieza
-  - semi: confirmas el plan de rondas, el merge final y la limpieza (recomendado)
+  - semi: se confirma el plan de rondas (quién: abajo) y confirmas el merge final y la limpieza (recomendado)
   - auto: solo confirmas el merge final y la limpieza
+- **Nadie confirma su propio plan**: el plan de rondas lo confirmas tú o, en `semi` y solo si el encargo es de otro agente, sobre algo que ya habías ordenado y sin cambiar su alcance ni sus límites, el agente que dio la orden (`~/.agents/rules/95-multi-agent.md` §Quién confirma el plan de rondas); queda registrado quién confirmó. En `manual`, siempre tú. El merge final y la limpieza, siempre tú.
 - Nunca se mergea a la rama por defecto, se hace push ni se borran worktrees o ramas sin confirmación, en ningún nivel.
 
 ## 1. Reparto
