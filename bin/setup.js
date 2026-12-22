@@ -243,6 +243,17 @@ function installSelf({ noPath }) {
   return true;
 }
 
+/**
+ * La comprobación de la oficina de bots (solo lectura, ver office.js): una línea que dice si existe y, si
+ * falta, cómo montarla. Tolerante: nunca lanza ni cambia el código de salida de quien la llama.
+ */
+function showOffice() {
+  heading('Oficina de bots');
+  let line;
+  try { line = require('./office').describeOffice(require('./office').checkOffice()); } catch { line = { level: 'info', text: 'Oficina de bots: no se comprueba (error inesperado).' }; }
+  (line.level === 'ok' ? ok : line.level === 'warn' ? warn : detail)(line.text);
+}
+
 // --------------------------------------------------------------------------------- comandos
 
 /**
@@ -275,6 +286,7 @@ async function setup({ kit, args, installer, standalone, agentsHome }) {
   if (opts.dryRun) {
     detail('Simulación: abriría Orca si no está abierto y encendería los plugins.');
     await ensurePlugin(orca, kit, opts);
+    showOffice();
     out();
     return 0;
   }
@@ -288,6 +300,7 @@ async function setup({ kit, args, installer, standalone, agentsHome }) {
   const shown = orcaCli.runOrca(orca, ['plugin', 'open', key, '--panel', orcaCli.PANEL_ID]);
   if (shown.code === 0) ok('Panel «Multiagent Kit» abierto en la barra lateral derecha de Orca');
   else warn(`No pude abrir el panel (${shown.problem}). Está en la barra lateral derecha de Orca.`);
+  showOffice();
 
   out();
   out(`  ${sym.ok} ${c.bold('Entorno de Orca listo')}`);
@@ -398,4 +411,4 @@ async function pauseIfAsked(code) {
   return code;
 }
 
-module.exports = { setup, plugin, refreshPlugin, pauseIfAsked, parseOptions, binDir, installedOmk, ask };
+module.exports = { setup, plugin, refreshPlugin, showOffice, pauseIfAsked, parseOptions, binDir, installedOmk, ask };

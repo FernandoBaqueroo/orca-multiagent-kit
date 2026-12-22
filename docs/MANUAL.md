@@ -231,6 +231,8 @@ Si un `settings.json` o `budget.json` no es JSON válido, `omk budget` no lo toc
 
 **`omk verify`** añade avisos de consumo que **no cuentan como fallo** (el código de salida no cambia): `[1m]` en `~/.claude/settings.json` y en cada perfil de Orca, más de 2 workers, capturas sin tope o umbral ausente.
 
+**La oficina de bots de Orca** (el shogun y un bot por clan; la describe el prompt de la oficina). `omk setup` y `omk update` (salvo con `--no-plugin`) y `omk verify` miran con `orca bot list --json` si existe, **en solo lectura**: `orca` con argumentos fijos, sin shell, 5 s de tiempo máximo, sin leer secretos ni escribir nada de Orca; el CLI se localiza como en el resto de omk (`OMK_ORCA`, que es la ruta de un ejecutable y nunca una orden de shell, o `orca` del PATH y su ruta habitual). Cuenta como **«existe»** que haya un bot orquestador: uno llamado `shogun`, o cuya descripción empiece diciendo que es el shogun (`Soy el shogun…`); el resto del equipo solo se cuenta («hay N de 32»). Si falta, `setup` y `update` lo dicen y explican cómo montarla (pedírselo al shogun o a tu agente en Orca, o crear los bots a mano en la app): **omk nunca crea bots**. `verify` solo avisa de esa falta (un aviso, sin cambiar la salida). Si no hay `orca`, no responde, se agota el tiempo, es un Orca sin función de bots o contesta algo ilegible, `setup` y `update` lo dicen en una línea y siguen, y `verify` calla; nunca hacen fallar a ninguno de los tres.
+
 Ejemplo de `omk budget`:
 
 ```

@@ -5,6 +5,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Añadido
+- **Comprobación de la oficina de bots de Orca** (`bin/office.js`) en `omk setup`, `omk update` y `omk verify`: ejecuta `orca bot list --json` (argumentos fijos, sin shell, 5 s de tiempo máximo, solo lectura) y dice si existe el bot orquestador (el `shogun`, por nombre o porque su descripción empieza diciendo que lo es) y cuántos bots del equipo hay. Si falta, `setup` y `update` lo dicen y explican cómo montarla; `omk` no crea nada. `verify` solo avisa de esa falta, sin cambiar su código de salida. Sin `orca`, sin respuesta, con el tiempo agotado, sin función de bots o con una salida ilegible lo dicen en una línea (`verify`, en silencio) y siguen: nunca hacen fallar a ninguno de los tres. El CLI se localiza con `OMK_ORCA` como ruta de ejecutable (nunca como orden de shell). Pruebas en `tests/test_office.sh`.
+
 ## [1.10.0] - 2026-12-03
 
 Plugin de Orca v0.10.0 (tarjeta de versión nueva del kit en *Avisos*).

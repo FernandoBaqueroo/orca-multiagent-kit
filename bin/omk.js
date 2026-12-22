@@ -105,7 +105,7 @@ y los hooks de reparto en .claude/settings.json.
   verify: `Uso: omk verify   (alias: omk doctor)
 
 Comprueba enlaces, imports y copias divergentes, y avisa de los valores de consumo que se salen de lo
-recomendado (un aviso no cambia el código de salida). No escribe nada.`,
+recomendado y de que falte la oficina de bots de Orca (un aviso no cambia el código de salida). No escribe nada.`,
   plugin: `Uso: omk plugin [install|status|uninstall] [--yes] [--dry-run]
 
 El plugin de Orca del kit. Sin subcomando, status.
@@ -388,6 +388,11 @@ else switch (cmd) {
     // no es un fallo: el código de salida es el de install.sh.
     const { verifyWarnings } = require('./budget');
     const warnings = verifyWarnings({ agentsHome: AGENTS_HOME, orchFile: path.join(process.cwd(), 'ORCHESTRATION.md') });
+    // La oficina de bots solo avisa si Orca responde y falta el shogun; si no se puede comprobar, verify calla.
+    try {
+      const office = require('./office').checkOffice();
+      if (office.state === 'absent') warnings.push(require('./office').describeOffice(office).text);
+    } catch { /* la comprobación es opcional: nunca rompe verify */ }
     installer(['--verify', ...rest], { warnings }).then((code) => process.exit(code));
     break;
   }

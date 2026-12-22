@@ -488,6 +488,8 @@ async function update({ kit, version, args, installer, standalone, agentsHome, c
   const budgetProject = done.find((plan) => targets.here && projects.keyOf(plan.project) === projects.keyOf(targets.here));
   good = (await require('./budget').propose({ agentsHome, project: budgetProject ? budgetProject.project : null, yes: opts.yes, dryRun: opts.dryRun })) && good;
   if (!opts.noPlugin) good = (await refreshPlugin({ kit, yes: opts.yes, dryRun: opts.dryRun })) && good;
+  // Solo informa (lectura de `orca bot list`); no cuenta para el resultado de la actualización.
+  if (!opts.noPlugin) require('./setup').showOffice();
 
   // El aviso de ficheros sin commitear usa git, y git ejecuta lo que dice la configuración del repositorio: solo la carpeta actual.
   const current = opts.dryRun ? null : done.find((plan) => targets.here && projects.keyOf(plan.project) === projects.keyOf(targets.here));

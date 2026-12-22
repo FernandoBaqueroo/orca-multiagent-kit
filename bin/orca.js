@@ -165,6 +165,6 @@ function readManifest(dir) {
 
 module.exports = {
   PLUGIN_ID, PANEL_ID, APPROVAL_EXIT, OPEN_TIMEOUT_MS, isSea,
-  clean, samePath, parseVersion, satisfies, knownOrcaPaths, findOrca, runOrca, findInstalled, planPlugin,
+  clean, samePath, commandFor, parseVersion, satisfies, knownOrcaPaths, findOrca, runOrca, findInstalled, planPlugin,
   describeGrants, approvalFingerprint, withApproval, readManifest,
 };
