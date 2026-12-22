@@ -13,6 +13,7 @@ const PANEL_ID = 'kit';
 const APPROVAL_EXIT = 3;
 const FINGERPRINT = /^ap1-[0-9a-f]{8,128}$/;
 const TIMEOUT_MS = 120000;
+const PROBE_TIMEOUT_MS = 15000;
 // `orca open` espera a que arranque la app.
 const OPEN_TIMEOUT_MS = 180000;
 
@@ -53,8 +54,66 @@ function commandFor(file) {
   return { file: isSea ? 'node' : process.execPath, prefix: [file] };
 }
 
-function probe(cmd) {
-  const r = spawnSync(cmd.file, [...cmd.prefix, '--version'], { encoding: 'utf8', timeout: 15000, windowsHide: true });
+const isFile = (file) => {
+  try { return fs.statSync(file).isFile(); } catch { return false; }
+};
+
+/**
+ * Los `orca` del PATH, como rutas absolutas. Ni entradas relativas, ni la carpeta actual (ni lo que cuelga de
+ * ella, salvo que sea la del usuario o una raíz), ni la carpeta desde la que se lanzó «omk update» antes de
+ * relanzarse (OMK_UPDATE_CWD), ni un node_modules/.bin (npx mete ahí los del proyecto y los de sus carpetas
+ * superiores): desde un proyecto, un `orca` plantado no se ejecuta.
+ */
+function pathOrcas(env, { cwd, platform, home }) {
+  const real = (p) => {
+    let out;
+    try { out = fs.realpathSync.native(p); } catch { out = path.resolve(p); }
+    return platform === 'win32' ? out.toLowerCase() : out;
+  };
+  const within = (dir, base) => {
+    const rel = path.relative(base, dir);
+    if (rel === '') return true;
+    if (base === real(home) || base === path.parse(base).root) return false;
+    return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  };
+  const untrusted = [cwd, env.OMK_UPDATE_CWD].filter((dir) => dir && path.isAbsolute(dir)).map(real);
+  const name = platform === 'win32' ? 'orca.exe' : 'orca';
+  const found = [];
+  for (const entry of String(env.PATH || env.Path || '').split(path.delimiter)) {
+    if (!entry || !path.isAbsolute(entry)) continue;
+    const dir = path.resolve(entry);
+    if (/[\\/]node_modules[\\/]\.bin$/i.test(dir) || untrusted.some((base) => within(real(dir), base))) continue;
+    const file = path.join(dir, name);
+    if (!isFile(file)) continue;
+    try { fs.accessSync(file, fs.constants.X_OK); } catch { continue; }
+    found.push(file);
+  }
+  return found;
+}
+
+/**
+ * Dónde buscar el CLI de Orca, siempre con rutas absolutas. OMK_ORCA manda y se trata como la ruta de un
+ * ejecutable (o de un .js), nunca como una orden de shell; sin ella (o con el nombre a secas), primero las
+ * rutas conocidas de instalación y después el PATH.
+ */
+function candidates(env = process.env, { cwd = process.cwd(), platform = process.platform, home = os.homedir() } = {}) {
+  if (env.OMK_ORCA && env.OMK_ORCA !== 'orca') return [path.resolve(cwd, env.OMK_ORCA)];
+  return [...knownOrcaPaths(platform, env, home), ...pathOrcas(env, { cwd, platform, home })];
+}
+
+/**
+ * Lanza el CLI de Orca: sin shell, desde la carpeta de usuario (nunca la del proyecto: ninguna orden de omk
+ * depende de ella) y con SIGKILL al vencer el tiempo, que un orca que ignore SIGTERM no puede alargar.
+ * `run` es spawnSync; se inyecta en las pruebas.
+ */
+function launch(cmd, args, { run = spawnSync, ...options }) {
+  return run(cmd.file, [...cmd.prefix, ...args], {
+    encoding: 'utf8', killSignal: 'SIGKILL', cwd: os.homedir(), windowsHide: true, ...options,
+  });
+}
+
+function probe(cmd, run) {
+  const r = launch(cmd, ['--version'], { run, timeout: PROBE_TIMEOUT_MS });
   if (r.error || r.status !== 0) return null;
   const version = parseVersion(r.stdout);
   return version ? version.join('.') : null;
@@ -64,12 +123,11 @@ function probe(cmd) {
  * El CLI de Orca y su versión, o null. OMK_ORCA manda: si apunta a algo que no funciona no se busca
  * otro, para no acabar hablando con una instalación de Orca que no es la que se pidió.
  */
-function findOrca(env = process.env) {
-  const candidates = env.OMK_ORCA ? [env.OMK_ORCA] : ['orca', ...knownOrcaPaths(process.platform, env)];
-  for (const file of candidates) {
-    if (file !== 'orca' && !fs.existsSync(file)) continue;
+function findOrca({ env = process.env, run, ...where } = {}) {
+  for (const file of candidates(env, where)) {
+    if (!isFile(file)) continue;
     const cmd = commandFor(file);
-    const version = probe(cmd);
+    const version = probe(cmd, run);
     if (version) return { ...cmd, path: file, version };
   }
   return null;
@@ -81,9 +139,7 @@ const clean = (text) => String(text == null ? '' : text).replace(/[\u0000-\u001f
 
 /** Ejecuta `orca <args> --json`. Nunca pasa por una shell: los argumentos van tal cual. */
 function runOrca(orca, args, timeout = TIMEOUT_MS) {
-  const r = spawnSync(orca.file, [...orca.prefix, ...args, '--json'], {
-    encoding: 'utf8', timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024,
-  });
+  const r = launch(orca, [...args, '--json'], { timeout, maxBuffer: 16 * 1024 * 1024 });
   if (r.error) return { code: 1, json: null, problem: r.error.message };
   let json = null;
   try { json = JSON.parse(r.stdout); } catch { json = null; }
@@ -165,6 +221,6 @@ function readManifest(dir) {
 
 module.exports = {
   PLUGIN_ID, PANEL_ID, APPROVAL_EXIT, OPEN_TIMEOUT_MS, isSea,
-  clean, samePath, commandFor, parseVersion, satisfies, knownOrcaPaths, findOrca, runOrca, findInstalled, planPlugin,
+  clean, samePath, commandFor, parseVersion, satisfies, knownOrcaPaths, isFile, candidates, launch, findOrca, runOrca, findInstalled, planPlugin,
   describeGrants, approvalFingerprint, withApproval, readManifest,
 };

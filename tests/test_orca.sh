@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pruebas de omk setup y omk plugin contra un doble del CLI de Orca (tests/fixtures/fake-orca.js).
-# OMK_ORCA apunta siempre al doble: estas pruebas nunca hablan con la app Orca real.
+# OMK_ORCA apunta al doble, salvo donde se prueba la búsqueda de Orca, que oculta la app instalada: estas
+# pruebas nunca hablan con la app Orca real.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Estas variables apuntan a la configuración real (Orca las inyecta); heredadas, el $HOME desechable no aísla nada.
@@ -95,6 +96,63 @@ fresh '{"reachable":false}'
 check "completo: kit, Orca abierto, plugin y panel"  'HOME="$H2" omk setup --yes --agents claude && [ -f "$H2/.agents/AGENTS.md" ] && called "open" && called "plugin system on" && called "plugin install $PLUGIN_DIR --approve" && called "plugin open $KEY --panel kit" && said "Entorno de Orca listo"'
 fresh
 check "sin aprobación, setup sale con error"         '! HOME="$H2" omk setup --agents claude && said "no se aprobó"'
+
+# ------------------------------------------------------------------------ qué orca se ejecuta
+# Un `orca` plantado en el proyecto no debe ejecutarse. En Windows no se puede fabricar un orca.exe de mentira:
+# allí solo corren las pruebas con el proceso simulado de más abajo.
+PROJ="$W/proj"; HP="$W/home-path"; TOOLS="$W/tools"; SAFE="$W/safe"
+mkdir -p "$PROJ/bin" "$PROJ/sub" "$PROJ/node_modules/.bin" "$HP/.claude" "$HP/.agents" "$TOOLS" "$SAFE"
+if ! command -v cygpath >/dev/null 2>&1; then
+  echo "== un orca plantado en el proyecto no se ejecuta"
+  ln -s "$(command -v node)" "$TOOLS/node"
+  # Sin la app Orca real de la máquina: la precarga la oculta y el PATH no lleva la carpeta de su CLI.
+  SYSPATH="$TOOLS:/usr/bin:/bin"
+  for d in "$PROJ" "$PROJ/bin" "$PROJ/node_modules/.bin"; do
+    printf '#!/bin/sh\necho "$0 $*" >> "%s"\necho 9.9.9\n' "$W/planted.log" > "$d/orca"; chmod +x "$d/orca"
+  done
+  # $1 carpeta de trabajo, $2 PATH, resto: argumentos de omk. Sin OMK_ORCA.
+  from() {
+    local dir="$1" path="$2"; shift 2
+    rm -f "$W/planted.log"; fresh
+    (cd "$dir" && unset OMK_ORCA ORCA_CLI_COMMAND && HOME="$HP" AGENT_KIT_HOME="$HP/.agents" PATH="$path" \
+      node -r "$ROOT/tests/fixtures/hide-orca-app.js" "$ROOT/bin/omk.js" "$@") </dev/null >"$OUT" 2>&1
+  }
+  clean() { [ ! -e "$W/planted.log" ]; }
+  for entry in "." "" "bin" "$PROJ" "$PROJ/bin" "$PROJ/node_modules/.bin"; do
+    from "$PROJ" "$entry:$SYSPATH" setup --yes --agents claude || true
+    check "setup con «${entry#"$W/"}» en el PATH"  'clean && said "No encuentro el CLI de Orca"'
+    from "$PROJ" "$entry:$SYSPATH" update --offline --yes --agents claude || true
+    check "update con «${entry#"$W/"}» en el PATH" 'clean && said "No encuentro el CLI de Orca"'
+  done
+  from "$PROJ/sub" "$PROJ/node_modules/.bin:$SYSPATH" update --offline --yes --agents claude || true
+  check "npx desde una subcarpeta: node_modules/.bin del proyecto no cuenta" 'clean && said "No encuentro el CLI de Orca"'
+  export OMK_UPDATE_CWD="$PROJ"
+  from "$HP/.agents" "$PROJ/bin:$SYSPATH" update --offline --yes --agents claude || true
+  unset OMK_UPDATE_CWD
+  check "update relanzado desde ~/.agents: el proyecto de partida tampoco cuenta" 'clean && said "No encuentro el CLI de Orca"'
+
+  echo "== el orca de verdad se sigue encontrando"
+  # Un CLI instalado: deja la carpeta desde la que lo lanzan y contesta como el doble.
+  printf '#!/bin/sh\npwd -P >> "%s"\nexec node "%s" "$@"\n' "$W/cwd.log" "$ROOT/tests/fixtures/fake-orca.js" > "$SAFE/orca"; chmod +x "$SAFE/orca"
+  HOME_REAL="$(cd "$HP" && pwd -P)"
+  outside() { [ "$(sort -u "$W/cwd.log")" = "$HOME_REAL" ]; }
+  rm -f "$W/cwd.log"
+  check "setup completo con Orca en el PATH, sin tocar el plantado y fuera del proyecto" \
+    'from "$PROJ" ".:$PROJ/bin:$SAFE:$SYSPATH" setup --yes --agents claude && clean && outside && called "plugin install $ROOT/orca-plugin --approve" && said "Entorno de Orca listo"'
+  rm -f "$W/cwd.log"
+  check "update con Orca en el PATH: igual" \
+    'from "$PROJ" ".:$PROJ/bin:$SAFE:$SYSPATH" update --offline --yes --agents claude && clean && outside && called "plugin list"'
+  if [ "$(uname -s)" = Darwin ]; then
+    mkdir -p "$HP/Applications/Orca.app/Contents/Resources/bin"
+    cp "$SAFE/orca" "$HP/Applications/Orca.app/Contents/Resources/bin/orca"
+    check "macOS: setup con la app en ~/Applications y sin orca en el PATH" \
+      'from "$PROJ" ".:$SYSPATH" setup --yes --agents claude && clean && said "Applications/Orca.app/Contents/Resources/bin/orca"'
+  fi
+fi
+
+echo "== dónde se busca orca (proceso simulado)"
+check "macOS, Linux, Windows, OMK_ORCA y opciones del proceso" \
+  'node "$ROOT/tests/fixtures/find-orca-cases.js" "$(wpath "$W/cases")" >"$OUT" 2>&1'
 
 printf '\n%s ok · %s fallos\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -80,7 +80,7 @@ check "ni relativas, ni la carpeta actual ni lo que cuelga; las conocidas primer
   process.chdir(proj);
   const env = { PATH: [".", "", "node_modules/.bin", proj, path.join(proj, "node_modules", ".bin"), safe].join(path.delimiter) };
   const known = orcaCli.knownOrcaPaths(process.platform, env);
-  const list = o.candidates(env);
+  const list = orcaCli.candidates(env);
   const name = process.platform === "win32" ? "orca.exe" : "orca";
   assert.deepStrictEqual(list, [...known, path.join(safe, name)]);
   let seen;
