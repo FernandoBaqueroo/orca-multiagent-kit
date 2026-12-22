@@ -178,7 +178,7 @@ omk plugin status          # qué versión hay instalada y si es la de este kit
 omk setup                  # todo el entorno: kit, Orca abierto, plugins encendidos, plugin y su panel
 ```
 
-`omk plugin install` busca el CLI de Orca (en el `PATH` o donde lo deja el instalador de Orca; `OMK_ORCA` para indicar otro) y comprueba que su versión cumple `engines.orca`. Después:
+`omk plugin install` busca el CLI de Orca (donde lo deja el instalador de Orca y, si no está, en el `PATH`, solo por entradas absolutas de fuera del proyecto; `OMK_ORCA` para indicar otro) y comprueba que su versión cumple `engines.orca`. Después:
 
 - **No está instalado**: `orca plugin install <kit>/orca-plugin`. Orca contesta `approval_required` con lo que concedería; omk lo enseña y pregunta `¿Apruebas este acceso? [s/N]`. Solo con un sí repite la orden con `--approve <huella>`, la que da Orca, y solo si tiene el formato esperado. Sin terminal interactivo no aprueba nada: hay que repetir con `--yes`, que es tu aprobación dada de antemano.
 - **Otra versión instalada desde esta carpeta**: `orca plugin update` (Orca vuelve a copiar la carpeta; si la versión nueva pide más acceso, se pregunta otra vez).
