@@ -105,7 +105,7 @@ Requisitos: macOS, Linux, WSL o Git Bash, con bash ≥ 3.2.
 | `omk install [--agents a,b] [--dry-run]` | Solo la fuente única (`~/.agents`) para los agentes detectados; si el plugin de Orca ya está instalado, lo deja en la versión del kit |
 | `omk plugin install\|status\|uninstall` | El plugin de Orca del kit; `install` pide tu aprobación (o `--yes`) |
 | `omk run <subcomando>` | El motor de los runs de la skill `orca`: `plan` (rondas y si compensa), `start` (base fresca), `worktree`, `check` (alcance), `merge` y `cleanup`, con el estado en `.work/runs/<run>/run.md` (`omk run help`) |
-| `omk gate on\|off\|status` | La puerta de reparto obligatoria de Claude Code: tras cargar la skill `orca`, no se edita hasta que su veredicto esté registrado y, si reparte, hasta que respondas al plan |
+| `omk gate on\|off\|status` | La puerta de reparto obligatoria de Claude Code: tras cargar la skill `orca`, no se edita hasta que su veredicto esté registrado y, si reparte, hasta que llegue la respuesta al plan de rondas |
 | `omk team` · `omk team set …` | Enseña o cambia el equipo de roles del proyecto (`ORCHESTRATION.md` §1): proveedores, revisión cruzada y proveedor por rol |
 | `omk init [ruta]` | Prepara un proyecto (por defecto, la carpeta actual) |
 | `omk verify` | Comprueba enlaces, imports y que no queden copias divergentes |
@@ -144,7 +144,7 @@ Solo tienes que conocer dos frases. El resto lo deciden los agentes.
 | `speckit-orca-implement` | Hook de spec-kit: decide si `/speckit.implement` se reparte | **Automática** al escribir `/speckit.implement` |
 | `csr-stack` · `csr-gate` · `csr-audit` | Ficha del stack, puerta de validez, auditoría de seguridad | Automáticas al cerrar tareas, o «pasa los gates» / «audita» |
 
-**Autonomía** (en `ORCHESTRATION.md`): `semi` por defecto. Confirmas el plan de rondas, el merge final y la limpieza, y nada más salvo decisiones de producto. `manual` pide confirmación en cada ronda; `auto`, solo el merge final y la limpieza. En ningún nivel se mergea a la rama por defecto, se hace push ni se borran worktrees o ramas sin tu confirmación.
+**Autonomía** (en `ORCHESTRATION.md`): `semi` por defecto. Se confirma el plan de rondas (tú, o el agente que dio la orden si encargó algo que ya habías ordenado, sin cambiar su alcance ni sus límites) y confirmas el merge final y la limpieza, y nada más salvo decisiones de producto. `manual` pide confirmación en cada ronda; `auto`, solo el merge final y la limpieza. En ningún nivel se mergea a la rama por defecto, se hace push ni se borran worktrees o ramas sin tu confirmación.
 
 **Olimpo: roles y modelos.** Cada unidad recibe un rol (arquitectura, seguridad, código sensible, datos, interfaz, verificación, mecánico…) y de él sale el nivel de modelo: `alto`, `medio` o `bajo`. Qué modelo es cada nivel en cada proveedor lo dice un fichero tuyo, `~/.agents/models.md`, que el kit crea una vez y no vuelve a tocar: cuando sale un modelo nuevo no hay que reinstalar ni reinicializar nada. El plan de rondas enseña el rol, el modelo y el recurso (subagente, worker de Orca…) de cada unidad antes de que digas «sí». Detalle: [`docs/OLIMPO.md`](docs/OLIMPO.md).
 

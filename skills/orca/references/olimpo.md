@@ -90,4 +90,4 @@ Reglas:
 | Orca | `worker-start … --agent <proveedor> --model <modelo> [--effort <esfuerzo>]` en todo worker, revisiones y reintentos incluidos (`--effort` exige `--model`; nunca un modelo con `[1m]`) |
 | Subagentes | El parámetro de modelo del propio entorno, con el valor de `models.md` para ese proveedor |
 | Manual | En las instrucciones al usuario: `U2 → <ruta> (<proveedor>, modelo <modelo>)` |
-Si un valor de `models.md` lleva el sufijo `[1m]`, no lo uses: `RISK:` y pide al usuario que lo quite (el fichero es suyo). El modelo y el rol quedan en `run.md` (`ledger.md`) y en el plan de rondas: el usuario ve qué modelo hará cada unidad antes de decir «sí».
+Si un valor de `models.md` lleva el sufijo `[1m]`, no lo uses: `RISK:` y pide al usuario que lo quite (el fichero es suyo). El modelo y el rol quedan en `run.md` (`ledger.md`) y en el plan de rondas: quien confirma el plan ve qué modelo hará cada unidad antes de decir «sí».
