@@ -418,7 +418,7 @@ omk verify</pre><button class="copy" type="button">Copiar</button></div>
   var PH=[
     ['inicializa el proyecto','kit-init'],['/speckit.implement','se reparte solo si compensa'],['hazlo en paralelo','orca'],
     ['planifica en sprints …','orca · plan'],['carrera entre Claude y Gemini: …','orca · carrera'],['hazlo tú solo, sin repartir','sin orquestar'],
-    ['pasa los gates','csr-gate'],['audita la seguridad del diff','csr-audit']
+    ['crea la oficina de bots','oficina'],['pasa los gates','csr-gate'],['audita la seguridad del diff','csr-audit']
   ];
   var box=document.getElementById('phrases');
   PH.forEach(function(p){var b=document.createElement('button');b.type='button';b.className='phrase';b.innerHTML='«'+p[0]+'»<span>'+p[1]+'</span>';b.addEventListener('click',function(){copy(p[0],b)});box.appendChild(b)});
