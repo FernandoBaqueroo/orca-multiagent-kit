@@ -14,7 +14,7 @@ Un run dura horas y sobrevive a cosas que el coordinador no controla: compactaci
 - base_ref: origin/main @ 1a2b3c4   # de dónde nació la rama de integración (SKILL.md §4)
 - cleanup: —              # — | pending | done (integrate.md §6)
 - status: active          # planned | active | closing | done | cancelled
-- confirm1: 2026-11-07T10:12Z   # cuándo dijo «sí» el usuario al plan
+- confirm1: 2026-11-07T10:12Z · usuario   # cuándo se confirmó el plan y quién: usuario, o <agente> (<id de su mensaje>)
 
 | unit | round | status | role | agent · model | ref | branch | worktree | base | head | attempts | updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -67,7 +67,7 @@ Al empezar, si existe algún `.work/runs/*/run.md` con `status: active` que enca
    █ ORCA ── REANUDADO ────────────────────────────────────────── RONDA 2
      run 20261107-recargas · 2/4 unidades integradas
    ```
-5. La confirmación 1 ya dada sigue valiendo para el resto del run, salvo que el plan cambie (unidades nuevas, otro alcance): entonces vuelve a pedirla.
+5. La confirmación 1 ya dada sigue valiendo para el resto del run, salvo que el plan cambie (unidades nuevas, otro alcance): entonces vuelve a pedirla a quien toque (`~/.agents/rules/95-multi-agent.md` §Quién confirma el plan de rondas; otro alcance, siempre al usuario).
 
 ## Cambiar de motor a mitad de run
 Si un motor deja de responder (Orca cerrado, cuota agotada), lo pendiente puede seguir con otro: marca las unidades no lanzadas con el motor nuevo y continúa. Las unidades ya lanzadas en el motor caído se cierran antes en ese motor (o con `abandon` explícito del usuario); nunca hay dos intentos vivos de la misma unidad.

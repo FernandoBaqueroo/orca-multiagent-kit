@@ -43,6 +43,7 @@ check "new crea run.md con las unidades de units.md"          'omk new $RUN --in
 check "new no pisa un run existente"                          '! omk new $RUN && grep -q "ya existe" "$OUT"'
 check "status sin id: el único activo (y si no hay, lo dice)" '! omk status && grep -q "no hay ningún run activo" "$OUT"'
 check "meta cambia la cabecera"                               'omk meta $RUN status=active && grep -q "^- status: active$" "$D/run.md"'
+check "meta confirm1 guarda la fecha y quién confirmó"       'omk meta $RUN "confirm1=2026-11-13T10:12Z · coordinador (msg_1)" && grep -q "^- confirm1: 2026-11-13T10:12Z · coordinador (msg_1)$" "$D/run.md"'
 check "status sin id encuentra el activo"                     'omk status && grep -q "^# run $RUN" "$OUT"'
 check "status --json es JSON"                                 'omk status $RUN --json && node -e "const j=JSON.parse(require(\"fs\").readFileSync(process.argv[1],\"utf8\"));if(j.units.length!==2)process.exit(1)" "$OUT"'
 check "set mueve una unidad y cuenta el intento"              'omk set $RUN U1 status=dispatching && grep -q "^| U1 | 1 | dispatching | Proteo | — | — | — | — | — | — | 1 |" "$D/run.md"'

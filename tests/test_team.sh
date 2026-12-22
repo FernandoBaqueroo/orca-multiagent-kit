@@ -40,6 +40,8 @@ check "--reset-roles deja solo los roles pedidos"       'team set --reset-roles 
 check "sin roles vuelve el hueco de la plantilla"       'team set --reset-roles && [ "$(rows)" = 0 ] && line "  | | | |"'
 check "no deja ficheros temporales"                     '[ "$(ls "$W" | grep -c "omk-")" = 0 ]'
 
+check "al elegir nunca explica que no vale en reforzado" 'team set --cross nunca && said "no vale en nivel reforzado" && team && said "no vale en nivel reforzado" && team set --cross todas && ! said "no vale en nivel reforzado"'
+
 echo "== ORCHESTRATION.md instalado con el texto anterior de la revisión cruzada"
 fresh
 sed -i.bak 's/^\(- Revisión cruzada[^:]*:\).*/\1 unidades L y sensibles/' "$F"

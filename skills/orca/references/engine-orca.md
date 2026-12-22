@@ -45,7 +45,7 @@ orca orchestration worker-start --task <taskId> --worktree new-child --base-bran
 - `question` de un worker: respóndela con `orca orchestration reply --id <messageId> --body "<respuesta>"` si se deduce de la spec, el plan, `notes` o el código. Si es una **decisión de producto**, ábrela como gate para que quede visible en Orca y pregunta al usuario:
   ```bash
   orca orchestration gate-create --task <taskId> --question "<pregunta>" --options '["A","B"]' --json
-  # tras la respuesta del usuario:
+  # tras confirmar el plan quien toca (95-multi-agent.md §Quién confirma el plan de rondas):
   orca orchestration gate-resolve --id <gateId> --resolution "<decisión>" --json
   ```
 - Corregir o guiar a un worker: `orca orchestration send --to dispatch:<dispatchId> --subject "<tema>" --body "<mensaje>" --json`. Nunca escribas en su terminal.

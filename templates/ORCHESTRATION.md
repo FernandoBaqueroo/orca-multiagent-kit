@@ -6,8 +6,9 @@
 ## 0. Autonomía
 - Nivel: semi        <!-- manual | semi | auto -->
   - manual: confirmas el plan de rondas, cada ronda, cada merge y la limpieza
-  - semi: confirmas el plan de rondas, el merge final y la limpieza (recomendado)
+  - semi: se confirma el plan de rondas (quién: abajo) y confirmas el merge final y la limpieza (recomendado)
   - auto: solo confirmas el merge final y la limpieza
+- **Nadie confirma su propio plan**: el plan de rondas lo confirmas tú o, en `semi` y solo si el encargo es de otro agente, sobre algo que ya habías ordenado y sin cambiar su alcance ni sus límites, el agente que dio la orden (`~/.agents/rules/95-multi-agent.md` §Quién confirma el plan de rondas); queda registrado quién confirmó. En `manual`, siempre tú. El merge final y la limpieza, siempre tú.
 - Nunca se mergea a la rama por defecto, se hace push ni se borran worktrees o ramas sin confirmación, en ningún nivel.
 
 ## 1. Reparto
@@ -26,6 +27,7 @@
 - Capturas por revisión visual: 10        <!-- solo las pantallas que cambian; sin número = sin tope -->
 - Commits locales de workers: sí | no
 - Revisión cruzada (otro proveedor revisa el diff): por nivel del circuito (reforzado; estándar en piezas compartidas) | todas | nunca
+  <!-- «nunca» no vale en nivel reforzado: ahí se ignora, se avisa y otro proveedor revisa igual -->
 - Reintentos automáticos por unidad: 1
 - Presupuesto por unidad: el previsto en el plan; si falta, por talla (S 15 min · M 60 min · L se puede delegar; mayor que L se divide) | <minutos fijos>. A 1,5 veces, parada: se te pregunta seguir, recortar o aplazar
 

@@ -22,11 +22,12 @@ Un solo punto de entrada. El usuario no tiene que conocer fases ni comandos: tú
 ## 0. Configuración y estado
 Lee `./ORCHESTRATION.md` (si no existe, valores por defecto entre paréntesis):
 - **Autonomía** (`semi`):
-  | Nivel | Confirmaciones del usuario |
+  | Nivel | Confirmaciones |
   |---|---|
   | `manual` | plan de rondas · cada ronda antes de lanzarla · cada merge · **3)** limpieza |
   | `semi` | **1)** plan de rondas (autoriza también los commits del run) · **2)** merge final a la rama destino · **3)** limpieza |
   | `auto` | **2)** y **3)**; el plan se muestra pero no espera respuesta |
+  Las da el usuario. **Nadie confirma su propio plan**: la 1 la da el usuario o, en `semi` y solo por encargo de otro agente, el agente que dio la orden, con las condiciones de `~/.agents/rules/95-multi-agent.md` §Quién confirma el plan de rondas. La 2 y la 3, y todas las de `manual`, son siempre del usuario.
   En ningún nivel se mergea a la rama por defecto, se hace push ni se borran worktrees o ramas sin confirmación. Las decisiones de producto que surjan siempre se preguntan.
 - **Proveedores activos**, **dominios sensibles**, **excepciones de reparto**, **ficheros `shared`**, **máximo de workers simultáneos** (2), **capturas por revisión visual** (10), **revisión cruzada**, **reintentos** (1), **entorno de worktree**.
 - **Ficha antigua o incompleta** (proyecto inicializado con una versión anterior, o sin `ORCHESTRATION.md`): no pidas al usuario que reinicialice. Deduce tú lo que falte, úsalo en este run y dilo en una línea del plan (`ficha: deducido <qué>`):
@@ -48,7 +49,7 @@ Lee `./ORCHESTRATION.md` (si no existe, valores por defecto entre paréntesis):
   | Paso | Orden |
   |---|---|
   | §2 unidades escritas | `omk run new <run> --input "<entrada>" --engine <motor> --autonomy <nivel> --integration <rama>` y `omk run plan <run>` |
-  | §3 «sí» | `omk run meta <run> status=active confirm1=<fecha>` |
+  | §3 «sí» | `omk run meta <run> status=active confirm1="<fecha> · <quién>"` |
   | §4 base fresca | `omk run start <run> --parent <padre>` |
   | §5 cada unidad con worktree propio | `omk run worktree <run> <U>`; `omk run set <run> <U> status=dispatching` antes de lanzar y `status=dispatched ref=<id>` después |
   | §7 revisar e integrar | `omk run check <run> <U>`, `omk run set <run> <U> status=accepted` y `omk run merge <run> <U>` |
@@ -119,6 +120,7 @@ Una sola ficha de clasificación, sin más prosa:
   RECURSO    U0 inline · U1 subagente · U2 U2r U3 worker
   BASE       origin/main @ 1a2b3c4 (local 3 commits por detrás)
   FUSIÓN     feat/003-recargas → main, con tu OK; luego, limpieza
+  DISPARA    <qué publica o despliega la fusión | ninguno (mirado: …)>
   LÍMITES    2 workers a la vez · 10 capturas por revisión
   BATERÍA    una vez · versión candidata
   SEGURIDAD  U2 · revisor distinto del autor
@@ -132,8 +134,13 @@ Una sola ficha de clasificación, sin más prosa:
 - **Capturas**: el plan lleva el tope de «Capturas por revisión visual» (10 por defecto); las unidades de UI solo capturan pantallas que cambian (`references/adapters/artifact.md`).
 - **Circuito**: la cabecera y `RIESGO` dan el nivel del run (el más alto); la primera tabla, el nivel, el tiempo previsto y la protección propia de cada unidad (§2); `TIEMPO`, el previsto total y la parada (1,5 veces); `BATERÍA` y `SEGURIDAD`, cuándo va la batería completa y qué unidades se revisan. Lo preexistente que se haya visto al planificar va en una fila `DEFERRED`, no en una unidad, salvo seguridad o datos.
 - **Filas**: una fila que no aplica se quita (`MODELOS`, `SEGURIDAD`); lo deducido de la ficha del proyecto va en una fila `FICHA`. Un título o nombre que no cabe se abrevia: nunca se pasa de 70 columnas. En `auto` no lleva la pregunta.
+- **`DISPARA`** (aquí y en el cierre): `~/.agents/rules/95-multi-agent.md` §Antes de fusionar en una rama principal.
 - La fila `MODELOS` solo aparece si `references/olimpo.md` §Modelos ha clasificado un modelo nuevo o tiene algo que avisar. Es informativa: el nivel lo decide el coordinador con evidencia, no se le pregunta al usuario.
-- **Tarjeta del plan** (solo en Orca): crea antes el Run de Orca (`run-create`, `references/engine-orca.md`) y, justo antes de enseñar la ficha, escribe el mismo plan con su id (`orcaRun`) en `.work/runs/<run>/plan.json` (`references/plan-card.md`). El plugin del kit lo enseña en su pestaña Avisos con «Sí» y «Cambiar». La respuesta te llega en tu terminal, o, si corres como chat, como mensaje del buzón del Run con asunto «Respuesta desde el panel: …»: para la **confirmación 1** vale igual que si la escribiera el usuario. Las confirmaciones 2 y 3 (merge final y limpieza) solo valen escritas en el chat. Si no puedes escribir el plan, sigue sin él: la ficha del chat manda.
+- **Quién confirma**: decídelo antes de enseñar la ficha (`95-multi-agent.md` §Quién confirma el plan de rondas), nunca tú mismo.
+  - **El usuario**: sesión directa con él, trabajo nuevo, ficha que cambia su alcance o sus límites, `manual`, o cualquier duda.
+  - **El agente que dio la orden**: encargo suyo de algo que el usuario ya ordenó, con el alcance y los límites intactos. Mándale la ficha entera como pregunta (worker: `orca orchestration ask`; si no, respondiendo a su mensaje) y termina el turno. Vale solo su respuesta posterior a la ficha.
+  - Con el «sí», antes de lanzar nada, anota quién fue: `confirm1="<fecha> · usuario"`, o `confirm1="<fecha> · <agente> (<id de su mensaje>)"`. No lo registres con `echo "ORCA: …"`, que es solo para el veredicto.
+- **Tarjeta del plan** (solo en Orca, y solo si confirma el usuario o en `auto`): crea antes el Run de Orca (`run-create`, `references/engine-orca.md`) y, justo antes de enseñar la ficha, escribe el mismo plan con su id (`orcaRun`) en `.work/runs/<run>/plan.json` (`references/plan-card.md`). El plugin del kit lo enseña en su pestaña Avisos con «Sí» y «Cambiar». La respuesta te llega en tu terminal, o, si corres como chat, como mensaje del buzón del Run con asunto «Respuesta desde el panel: …»: para la **confirmación 1** vale igual que si la escribiera el usuario. Las confirmaciones 2 y 3 (merge final y limpieza) solo valen escritas en el chat. Si no puedes escribir el plan, sigue sin él: la ficha del chat manda.
 - El «sí» autoriza los commits y merges **del run** en ramas de trabajo y en la rama de integración. Con el «sí», `run.md` (`references/ledger.md`, creado por `omk run new`) pasa a `status: active`: desde aquí, cada paso se anota **antes** de hacerlo.
 
 ## 4. Base fresca y base común (U0)
@@ -238,6 +245,7 @@ Sigue `references/integrate.md`: revisas cada diff contra su unidad (alcance com
   <gate>      <comando de STACK.md §3>    <PASS/FAIL/SKIPPED/N/A>
 
   DEFERRED   <si aplica; igual BLOCKED>
+  DISPARA    <qué publica o despliega la fusión | ninguno (mirado: …)>
   PENDIENTE  tu OK para fusionar en main (o abro PR) ▌
 ```
 La tabla de gates es la del conjunto, con la batería completa sobre la candidata. `COSTE` es el tiempo que se llevó cada protección y `CAZÓ`, solo fallos graves (`nada` si ninguno).

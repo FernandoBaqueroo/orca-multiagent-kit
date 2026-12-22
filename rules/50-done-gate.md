@@ -24,6 +24,7 @@ Línea: `nivel: <directo|estándar|reforzado> — riesgo <bajo|medio|alto> (<se�
 | Revisión | Una, del cambio final | Una del cambio final; cruzada solo en piezas compartidas | Cruzada en todo lo sensible, más revisión de seguridad |
 | Rondas de corrección | 1 | 2 | 2 |
 | Presupuesto de tiempo orientativo | 1-2 h | El del plan, por entregable | El del plan, por entregable |
+- **La cruzada del nivel reforzado no se desactiva**: «Revisión cruzada: nunca» (`ORCHESTRATION.md` §1) vale en los demás niveles; en reforzado se ignora y se dice en una línea.
 - Tres niveles y no más: cada uno se explica en una frase; con más se discute la frontera en vez de trabajar.
 - **Ronda de corrección**: cada vez que una revisión devuelve el trabajo por un motivo grave (`60-git-workflow.md` §Revisión). Las notas no gastan ronda.
 - **Fase 5** sigue igual en todos los niveles: lo que toca una señal de seguridad pasa `31-security-audit.md` aunque el resto del cambio sea directo.

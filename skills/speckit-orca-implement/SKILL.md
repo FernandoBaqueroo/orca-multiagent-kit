@@ -15,5 +15,5 @@ Te ha invocado el hook `before_implement` (o el usuario directamente) en un proy
 2. Resultado, siempre en **una línea** al final:
    - `ORCA: secuencial — <motivo>. Continúa /speckit.implement.` → el flujo de implement sigue con su Outline normal.
    - `ORCA: orquestado — <n> tareas completadas en <r> rondas. /speckit.implement solo debe validar y ejecutar sus hooks posteriores.` → implement encontrará todas las tareas en `[x]`.
-   - `ORCA: cancelado por el usuario. Continúa /speckit.implement en modo secuencial.` si en la confirmación 1 el usuario dice que no.
+   - `ORCA: cancelado en la confirmación 1. Continúa /speckit.implement en modo secuencial.` si quien confirma el plan dice que no.
    - `ORCA: pendiente — <k>/<n> tareas integradas; quedan <unidades> (BLOCKED o en curso). No continúes /speckit.implement hasta cerrarlas.` si el run no termina en esta sesión.

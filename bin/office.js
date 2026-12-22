@@ -5,9 +5,6 @@
 'use strict';
 
 const { spawnSync } = require('node:child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const orcaCli = require('./orca');
 
 // Los argumentos son fijos: nada del usuario llega a la orden.
@@ -25,45 +22,6 @@ const HOW = 'Para montarla, pídele al shogun (o a tu agente en Orca) «crea la 
 const UNKNOWN_COMMAND = /unknown command|unrecognized|invalid command|no such command|not a (valid )?command/i;
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-const isFile = (file) => {
-  try { return fs.statSync(file).isFile(); } catch { return false; }
-};
-
-/**
- * Los `orca` del PATH, como rutas absolutas. Ni entradas relativas ni la carpeta actual (ni lo que cuelga de
- * ella, salvo que sea la del usuario o una raíz): desde un proyecto, un `orca` plantado no se ejecuta.
- */
-function pathOrcas(env, cwd, platform = process.platform) {
-  const real = (p) => {
-    let out;
-    try { out = fs.realpathSync.native(p); } catch { out = path.resolve(p); }
-    return platform === 'win32' ? out.toLowerCase() : out;
-  };
-  const here = real(cwd);
-  const wide = here === real(os.homedir()) || here === path.parse(here).root;
-  const name = platform === 'win32' ? 'orca.exe' : 'orca';
-  const found = [];
-  for (const entry of String(env.PATH || env.Path || '').split(path.delimiter)) {
-    if (!entry || !path.isAbsolute(entry)) continue;
-    const rel = path.relative(here, real(entry));
-    if (rel === '' || (!wide && !rel.startsWith('..') && !path.isAbsolute(rel))) continue;
-    const file = path.join(entry, name);
-    if (!isFile(file)) continue;
-    try { fs.accessSync(file, fs.constants.X_OK); } catch { continue; }
-    found.push(file);
-  }
-  return found;
-}
-
-/**
- * Dónde buscar el CLI de Orca, siempre con rutas absolutas. OMK_ORCA (la variable que ya usa omk) manda y se
- * trata como la ruta de un ejecutable (o de un .js), nunca como una orden de shell; sin ella, primero las
- * rutas conocidas de instalación y después el PATH.
- */
-function candidates(env, cwd = process.cwd()) {
-  if (env.OMK_ORCA && env.OMK_ORCA !== 'orca') return [path.resolve(cwd, env.OMK_ORCA)];
-  return [...orcaCli.knownOrcaPaths(process.platform, env), ...pathOrcas(env, cwd)];
-}
 
 /** ¿Es este bot el orquestador? Por nombre, o porque su descripción empieza diciendo que es el shogun. */
 function isOrchestrator(bot) {
@@ -94,13 +52,9 @@ function countTeam(bots) {
 
 /** Ejecuta `orca bot list --json` con la primera candidata que exista. Devuelve el resultado de spawnSync o un estado. */
 function runList(env, run, timeoutMs) {
-  for (const file of candidates(env)) {
-    if (!isFile(file)) continue;
-    const cmd = orcaCli.commandFor(file);
-    const r = run(cmd.file, [...cmd.prefix, ...ARGS], {
-      // SIGKILL: un orca que ignore SIGTERM no puede alargar el tiempo límite. La carpeta, fuera del proyecto.
-      encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', cwd: os.homedir(), windowsHide: true, maxBuffer: 1024 * 1024, env,
-    });
+  for (const file of orcaCli.candidates(env)) {
+    if (!orcaCli.isFile(file)) continue;
+    const r = orcaCli.launch(orcaCli.commandFor(file), ARGS, { run, timeout: timeoutMs, maxBuffer: 1024 * 1024, env });
     if (r.error && r.error.code === 'ENOENT') continue;
     return r;
   }
@@ -148,4 +102,4 @@ function describeOffice(result) {
   }
 }
 
-module.exports = { checkOffice, describeOffice, candidates, isOrchestrator, countTeam, TEAM, ARGS, TIMEOUT_MS };
+module.exports = { checkOffice, describeOffice, isOrchestrator, countTeam, TEAM, ARGS, TIMEOUT_MS };

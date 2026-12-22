@@ -123,6 +123,20 @@ for name in MODELS EFFORTS LIMITS RECOMMENDED; do
 done
 if [ "$BUDOK" = 1 ]; then ok "omk budget y la pestaña Consumo del plugin tienen los mismos valores"; fi
 
+echo "== confirmación 1 (quién confirma el plan de rondas; nadie el suyo)"
+CONFOK=1
+conf() { grep -qF -- "$2" "$1" || { CONFOK=0; err "$1: falta «$2»"; }; }
+for f in AGENTS.md templates/AGENTS.md core/AGENTS.md rules/95-multi-agent.md skills/orca/SKILL.md; do
+  conf "$f" "Nadie confirma su propio plan"
+  conf "$f" "agente que dio la orden"
+done
+for f in AGENTS.md templates/AGENTS.md core/AGENTS.md rules/10-communication.md skills/orca/SKILL.md skills/orca/references/plan.md skills/orca/references/integrate.md skills/orca/references/plan-card.md skills/orca/references/ledger.md; do
+  conf "$f" "§Quién confirma el plan de rondas"
+done
+conf rules/95-multi-agent.md "## Quién confirma el plan de rondas"
+conf skills/orca/SKILL.md 'confirm1="<fecha> · <quién>"'
+if [ "$CONFOK" = 1 ]; then ok "la regla está en 95-multi-agent.md y todos los sitios remiten a ella"; fi
+
 echo "== oficina de bots (prompt del owner literal, montaje con todos sus roles)"
 OFP=skills/oficina/references/prompt.md; OFM=skills/oficina/references/montaje.md
 # El prompt es del owner y no se toca. Si el owner entrega otro, se sustituye el fichero y este valor (git hash-object).
@@ -167,6 +181,18 @@ problems.forEach((p) => console.error(`  ${p}`))
 process.exit(problems.length ? 1 : 0)
 EOF
 else ok "plugin de Orca sin comprobar (no hay node)"; fi
+
+echo "== release.yml (la reparación a mano solo repone ejecutables: ni crea release ni publica en npm)"
+RY=.github/workflows/release.yml; RYOK=1
+ry() { [ "$1" = 0 ] || { RYOK=0; err "$RY: $2"; }; }
+job() { awk -v j="  $1:" '$0 == j {f=1; next} f && /^  [a-z]+:$/ {exit} f' "$RY"; }
+RYREL="$(job release)"; RYEXE="$(job exe)"
+rc=0; grep -qF "if: github.event_name != 'workflow_dispatch'" <<<"$RYREL" || rc=1; ry "$rc" "el job release (publica) debe saltarse en workflow_dispatch"
+rc=0; grep -qE 'needs:.*exe' <<<"$RYREL" && rc=1; ry "$rc" "la publicación no puede depender de los ejecutables"
+rc=0; grep -qE 'id-token|npm publish|gh release (create|edit)|git (tag|push)' <<<"$RYEXE" && rc=1; ry "$rc" "el job exe no puede etiquetar, crear releases ni publicar"
+rc=0; grep -q 'gh release upload "\$TAG" --clobber' <<<"$RYEXE" || rc=1; ry "$rc" "el job exe debe subir con gh release upload --clobber"
+rc=0; grep -F 'inputs.tag' "$RY" | grep -qvE '^[[:space:]]*(TAG|ref):' && rc=1; ry "$rc" "inputs.tag solo puede ir en env o ref, nunca dentro de una orden"
+if [ "$RYOK" = 1 ]; then ok "$RY"; fi
 
 echo "== tamaño del núcleo (≤ 200 líneas)"
 n="$(wc -l < core/AGENTS.md | tr -d ' ')"; [ "$n" -le 200 ] && ok "$n líneas" || err "core/AGENTS.md tiene $n líneas"

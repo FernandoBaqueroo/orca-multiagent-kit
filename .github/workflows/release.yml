@@ -1,8 +1,10 @@
 name: Release
 
 # Automático: al fusionar en main un cambio de VERSION se publica esa versión (si aún no existe).
-# También a mano: publicando una release en GitHub o con «Run workflow».
+# También a mano: publicando una release en GitHub.
 # Construye el zip, lo adjunta a la release con SHA256SUMS y publica en npm con Trusted Publishing.
+# «Run workflow» es solo la reparación: construye los ejecutables de una etiqueta ya publicada y los sube
+# a su release. No crea etiqueta ni release y no publica en npm.
 on:
   push:
     branches: [main]
@@ -12,12 +14,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de la release (por ejemplo v1.0.0)"
+        description: "Tag de una release existente a la que reponer los ejecutables (por ejemplo v1.0.0)"
         required: true
 
 permissions:
   contents: write
-  id-token: write
 
 concurrency:
   group: release
@@ -25,22 +26,28 @@ concurrency:
 
 jobs:
   release:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # id-token (publicar en npm) solo en este job
+    permissions:
+      contents: write
+      id-token: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       skip: ${{ steps.tag.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # release publicada: su tag · a mano: la rama elegida · fusión en main: ese commit
-          ref: ${{ github.event.release.tag_name || (github.event_name == 'workflow_dispatch' && github.ref) || github.sha }}
+          # release publicada: su tag · fusión en main: ese commit
+          ref: ${{ github.event.release.tag_name || github.sha }}
 
       - name: Tag
         id: tag
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          T="${{ github.event.release.tag_name || inputs.tag }}"
+          T="$RELEASE_TAG"
           [ -n "$T" ] || T="v$(tr -d '[:space:]' < VERSION)"
           echo "TAG=$T" >> "$GITHUB_ENV"
           echo "tag=$T" >> "$GITHUB_OUTPUT"
@@ -90,6 +97,8 @@ jobs:
           O descarga \`orca-multiagent-kit-v$VERSION.zip\`, descomprime y ejecuta \`./install.sh\` (solo reglas y skills). Integridad: \`SHA256SUMS\`.
 
           Sin Node: descarga el ejecutable de tu sistema (\`omk-windows-x64.exe\`, \`omk-macos-arm64\`, \`omk-linux-x64\`) y ábrelo: prepara el kit y Orca entero (\`omk setup\`). Integridad: su \`.sha256\`.
+
+          Si falta algún ejecutable en esta lista (su construcción no terminó): usa mientras \`npx orca-multiagent-kit@$VERSION setup\`. Quien mantiene el repo lo repone en *Actions → Release → Run workflow* con el tag \`$TAG\`.
           NOTES
 
       - name: Crear o actualizar la release y adjuntar el zip
@@ -119,10 +128,14 @@ jobs:
           fi
 
   # El ejecutable autónomo se construye en cada sistema (Node SEA no compila para otro) y se adjunta
-  # a la release que ha creado el job anterior.
+  # a la release que ha creado el job anterior o, en la reparación a mano, a la que ya existe.
   exe:
     needs: release
-    if: needs.release.outputs.skip != '1'
+    # En la reparación «release» se salta: sin !cancelled() este job se saltaría con él.
+    if: >-
+      !cancelled() &&
+      ((needs.release.result == 'success' && needs.release.outputs.skip != '1') ||
+       (github.event_name == 'workflow_dispatch' && needs.release.result == 'skipped'))
     name: Ejecutable (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -133,9 +146,18 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: La etiqueta pedida tiene release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::La etiqueta debe ser vX.Y.Z"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null || { echo "::error::No hay release $TAG: la reparación no crea ninguna"; exit 1; }
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || (github.event_name == 'workflow_dispatch' && github.ref) || github.sha }}
+          # reparación: el código de esa etiqueta (refs/tags, nunca una rama con el mismo nombre)
+          ref: ${{ (github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag)) || github.event.release.tag_name || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -146,5 +168,5 @@ jobs:
       - name: Adjuntar a la release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release.outputs.tag }}
+          TAG: ${{ needs.release.outputs.tag || inputs.tag }}
         run: gh release upload "$TAG" --clobber dist/omk-*

@@ -172,6 +172,16 @@ test('un equipo predefinido marca proveedores y roles, y se aplica', async () =>
   assert.deepEqual(view.warnings, [])
 })
 
+test('elegir «Nunca» en la revisión cruzada avisa de que no vale en nivel reforzado', async () => {
+  const { view } = await open()
+  await tab(view, 'team')
+  const notice = { text: 'En nivel reforzado «Nunca» se ignora: otro proveedor revisa igual y se avisa.' }
+  assert.equal(view.find(notice), null)
+  await view.select({ label: 'Revisión cruzada' }, 'nunca')
+  assert.ok(view.find(notice))
+  assert.deepEqual(view.warnings, [])
+})
+
 test('quitar un proveedor deja el equipo personalizado y suelta sus roles; el último no se puede quitar', async () => {
   const { view, calls } = await open()
   await tab(view, 'team')

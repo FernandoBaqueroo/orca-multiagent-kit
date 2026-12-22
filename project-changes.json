@@ -7,6 +7,12 @@
         { "op": "block", "file": "AGENTS.md", "ai": false, "note": "el bloque del kit lleva el sello de versión (omk:project)" }
       ]
     },
-    "1.11.0": { "changes": "none" }
+    "1.11.0": { "changes": "none" },
+    "1.11.1": {
+      "changes": [
+        { "op": "block", "file": "AGENTS.md", "ai": false, "note": "la regla 5 dice quién confirma el plan de rondas" },
+        { "op": "sync", "file": "ORCHESTRATION.md", "ai": false, "note": "§0: nadie confirma su propio plan de rondas" }
+      ]
+    }
   }
 }

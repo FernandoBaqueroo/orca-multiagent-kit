@@ -6,6 +6,7 @@ El plan de rondas de SKILL.md §3, en JSON, para que el plugin del kit en Orca l
 - Justo antes de enseñar la ficha del plan, en `.work/runs/<run>/plan.json` del checkout principal (`.work/` está en `.gitignore`).
 - Si el plan cambia tras un «cambia X», vuelve a escribirlo entero con la versión nueva antes de enseñarla.
 - En `auto` también: la tarjeta sale sin botones de confirmar y sirve de aviso.
+- Si el plan lo confirma el agente que dio la orden (`~/.agents/rules/95-multi-agent.md` §Quién confirma el plan de rondas), no la escribas: la tarjeta pide la respuesta al usuario. Si la pregunta sube a él, escríbela entonces.
 
 ## Formato (versión 1)
 ```json

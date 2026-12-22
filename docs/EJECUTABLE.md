@@ -10,7 +10,7 @@
 | 1. Kit | Reglas y skills en `~/.agents` (con backup, como siempre; acepta `--agents` y `--dry-run`) | Se para con el código de `install.sh` |
 | 1b. Reparto en Claude Code | Si usas Claude Code, fusiona en `~/.claude/settings.json` los hooks que recuerdan la puerta de reparto y la puerta obligatoria (`--no-hooks` para omitirlo). Sin Node en el PATH, la puerta se ejecuta con el propio `omk` (`omk gate hook`) | Un `settings.json` que no es JSON no se toca, y lo dice |
 | 2. `omk` en el `PATH` (solo el ejecutable) | Se copia a sí mismo a `%LOCALAPPDATA%\Programs\orca-multiagent-kit\omk.exe` (Windows) o `~/.local/bin/omk`, y en Windows añade esa carpeta al `Path` de tu usuario | No pisa un `omk` que no sea el del kit; lo dice y sale con error |
-| 3. Orca | Busca su CLI (`PATH`, o donde lo deja el instalador de Orca; `OMK_ORCA` para indicar otro) y comprueba que su versión cumple `engines.orca` del plugin | Dice qué falta (instalar o actualizar Orca) y sale con error |
+| 3. Orca | Busca su CLI (donde lo deja el instalador de Orca y, si no está, en el `PATH`, solo por entradas absolutas de fuera del proyecto; `OMK_ORCA` para indicar otro) y comprueba que su versión cumple `engines.orca` del plugin | Dice qué falta (instalar o actualizar Orca) y sale con error |
 | 4. App | Si Orca no está abierto, `orca open` y espera a que arranque | Sale con error |
 | 5. Plugins | `orca plugin system on` (el mismo interruptor que *Settings → Plugins → Turn on plugins*; no aprueba nada) | Sale con error |
 | 6. Plugin del kit | Instala, actualiza o aprueba el plugin, según lo que haya ([detalle](PLUGIN-ORCA.md#instalar)). Orca enseña lo que concede y **omk te pregunta** antes de aprobarlo | Sin tu sí no se instala, y sale con error |
@@ -62,7 +62,7 @@ Pasos: empaqueta en `kit.json.gz` lo mismo que el zip de la release; genera el b
 
 ## Pruebas
 
-- `tests/test_orca.sh`: `omk setup` y `omk plugin` contra `tests/fixtures/fake-orca.js`, un doble del CLI de Orca (`OMK_ORCA` apunta siempre a él: las pruebas nunca hablan con tu Orca). Cubre la aprobación (sin `--yes` ni terminal no aprueba; con `--yes` usa la huella de Orca; una huella con formato inesperado se rechaza), cada estado del plugin, Orca ausente o antigua, y `setup` completo, en simulación y sin aprobación.
+- `tests/test_orca.sh`: `omk setup` y `omk plugin` contra `tests/fixtures/fake-orca.js`, un doble del CLI de Orca (las pruebas nunca hablan con tu Orca). Cubre la aprobación (sin `--yes` ni terminal no aprueba; con `--yes` usa la huella de Orca; una huella con formato inesperado se rechaza), cada estado del plugin, Orca ausente o antigua, `setup` completo, en simulación y sin aprobación, y dónde se busca Orca: un `orca` plantado en el proyecto no se ejecuta.
 - `tests/test_exe.sh`: el ejecutable (extracción, sello, carpeta ajena, `install --dry-run`, `update --offline`, `setup` copiándose a `OMK_BIN_DIR` sin tocar el `PATH`, un `omk` ajeno que no se pisa, y la autoactualización de extremo a extremo: una «release» servida en la propia máquina (`OMK_RELEASE_BASE`, que solo admite HTTPS o HTTP contra `127.0.0.1`) de la que el ejecutable en marcha se descarga, se comprueba, se sustituye y sigue).
 - La CI ejecuta las dos en Linux, macOS y Windows (job `exe`).
 

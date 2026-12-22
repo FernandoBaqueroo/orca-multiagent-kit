@@ -83,7 +83,7 @@ La pestaña *Equipo* edita un borrador (se guarda en el panel) y lo escribe en `
 | En el panel | En `ORCHESTRATION.md` §1 |
 |---|---|
 | Proveedores activos (casillas; al menos uno) | `- Proveedores activos: claude, codex` (conserva el comentario) |
-| Revisión cruzada | `- Revisión cruzada (…): por nivel del circuito (reforzado; estándar en piezas compartidas)` · `todas` · `nunca`. El texto anterior, `unidades L y sensibles`, se sigue leyendo y equivale al primero |
+| Revisión cruzada | `- Revisión cruzada (…): por nivel del circuito (reforzado; estándar en piezas compartidas)` · `todas` · `nunca`. El texto anterior, `unidades L y sensibles`, se sigue leyendo y equivale al primero. `nunca` no vale en nivel reforzado: se ignora y se avisa (el panel, `omk team` y `omk run plan`) |
 | Un proveedor por rol de Olimpo | Una fila `Rol Casandra · Casandra / codex · equipo (omk team)` en «Excepciones al reparto por roles». `references/olimpo.md` la lee como «todas las unidades de ese rol van con ese proveedor» |
 | Roles propios (hasta 10): nombre, qué hace, nivel, revisión, guardarraíl y proveedor | Una fila `**Hermes** · Traducciones · bajo · Argos · … <!-- omk team -->` en «Roles propios del proyecto» y, si lleva proveedor, su fila `Rol Hermes` en las excepciones. Se quitan `\|`, `<`, `>` y saltos de línea del texto |
 | Coordinador | No se escribe: es el agente que lanza *Repartir* |
@@ -178,7 +178,7 @@ omk plugin status          # qué versión hay instalada y si es la de este kit
 omk setup                  # todo el entorno: kit, Orca abierto, plugins encendidos, plugin y su panel
 ```
 
-`omk plugin install` busca el CLI de Orca (en el `PATH` o donde lo deja el instalador de Orca; `OMK_ORCA` para indicar otro) y comprueba que su versión cumple `engines.orca`. Después:
+`omk plugin install` busca el CLI de Orca (donde lo deja el instalador de Orca y, si no está, en el `PATH`, solo por entradas absolutas de fuera del proyecto; `OMK_ORCA` para indicar otro) y comprueba que su versión cumple `engines.orca`. Después:
 
 - **No está instalado**: `orca plugin install <kit>/orca-plugin`. Orca contesta `approval_required` con lo que concedería; omk lo enseña y pregunta `¿Apruebas este acceso? [s/N]`. Solo con un sí repite la orden con `--approve <huella>`, la que da Orca, y solo si tiene el formato esperado. Sin terminal interactivo no aprueba nada: hay que repetir con `--yes`, que es tu aprobación dada de antemano.
 - **Otra versión instalada desde esta carpeta**: `orca plugin update` (Orca vuelve a copiar la carpeta; si la versión nueva pide más acceso, se pregunta otra vez).

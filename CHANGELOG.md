@@ -5,6 +5,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-22
+
+Plugin de Orca v0.10.2 (la pestaña *Equipo* avisa de que «Nunca» no vale en nivel reforzado).
+
+### Seguridad
+- `omk setup`, `omk plugin`, `omk install` y `omk update` ya no pueden ejecutar un `orca` plantado en el proyecto (carpeta actual en Windows, o entradas relativas o del proyecto en el `PATH`): buscan Orca por ruta absoluta, primero en su instalación habitual, y lo lanzan desde tu carpeta de usuario.
+
+### Cambiado
+- «Revisión cruzada: nunca» ya no vale en nivel reforzado: se ignora y se avisa (`omk run plan`, `omk team` y panel del plugin).
+- **El plan de rondas lo puede confirmar el agente que dio la orden**, si el usuario ya había ordenado el trabajo y la ficha no cambia su alcance ni sus límites; queda registrado quién confirmó (`confirm1`). Nadie confirma su propio plan. En una sesión directa, un trabajo nuevo o autonomía `manual` sigue confirmando el usuario, igual que el merge final y la limpieza.
+- **Antes de fusionar en una rama principal** (`main`, `develop` o la de release), el coordinador lee qué automatismos dispara la fusión (release, publicación, despliegues, etiquetas, paquetes) y lo dice en la ficha y en la pregunta de fusión.
+
+### Arreglado
+- **Release: reponer un ejecutable que falte.** *Actions → Release → Run workflow* con el tag ahora solo construye los ejecutables de esa etiqueta y los sube a su release, sin crear etiqueta ni release y sin publicar en npm; las notas de la release dicen qué hacer si falta uno.
+
 ## [1.11.0] - 2026-12-22
 
 Plugin de Orca v0.10.1 (la revisión cruzada de la pestaña *Equipo* dice «por nivel del circuito»).
