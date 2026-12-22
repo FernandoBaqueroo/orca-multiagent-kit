@@ -58,7 +58,8 @@ orca-multiagent-kit/
 │                             60-git-workflow · 70-performance · 75-reliability · 80-supply-chain ·
 │                             90-docs-comments · 95-multi-agent
 ├── skills/                   kit-init · csr-stack · csr-gate · csr-audit
-│                             orca (entrada única) · speckit-orca-implement (hook)
+│                             orca (entrada única) · oficina (bots por clan) ·
+│                             speckit-orca-implement (hook)
 ├── speckit-extension/orca/   hook before_implement de spec-kit
 ├── output-styles/csr-minimal.md   (estilo de salida de Claude Code)
 └── templates/                AGENTS.md · CLAUDE.md · STACK.md · ORCHESTRATION.md · orca.yaml ·
@@ -193,6 +194,7 @@ Igual que antes; lo único que cambia es dónde vive cada cosa.
 | Feature grande sin spec | Pídela con normalidad. Si tiene partes independientes, `orca` propone el reparto sola |
 | Quieres un plan antes | «planifica X en sprints» (`orca`, modo plan) |
 | Bug raro | «carrera entre Claude y Gemini» (`orca`, modo carrera) |
+| Quieres un equipo de bots en Orca | «crea la oficina de bots» (`oficina`): propone un bot por clan y tú aceptas cada tarjeta |
 | No quieres que se reparta | «hazlo tú solo» |
 | Cerrar una tarea | «pasa los gates» (`csr-gate`) |
 | Antes de publicar o tocar algo sensible | «audita la seguridad» (`csr-audit`) |

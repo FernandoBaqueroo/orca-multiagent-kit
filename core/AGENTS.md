@@ -82,5 +82,5 @@ Detalle: `~/.agents/rules/95-multi-agent.md`.
 | Conversación larga, tokens, `omk usage` | `85-consumo.md` |
 | Varios agentes, worktrees, Orca | `95-multi-agent.md` |
 | Lenguaje concreto | `lang/<lenguaje>.md` |
-| Skills | `kit-init` · `kit-update` («actualiza el kit») · `orca` · `csr-stack` · `csr-gate` · `csr-audit` · `speckit-orca-implement` (hook) |
+| Skills | `kit-init` · `kit-update` («actualiza el kit») · `orca` · `oficina` (bots por clan) · `csr-stack` · `csr-gate` · `csr-audit` · `speckit-orca-implement` (hook) |
 Lee solo lo que la tarea exige. Leer de más también es desperdicio.

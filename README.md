@@ -140,6 +140,7 @@ Solo tienes que conocer dos frases. El resto lo deciden los agentes.
 |:--|:--|:--|
 | `kit-init` | Proyecto nuevo, o con reglas antiguas | «inicializa el proyecto» |
 | `orca` | Tareas con varias partes independientes: user stories, sprints, módulos, pantallas | **Sola**, por iniciativa del agente. O «hazlo en paralelo», «carrera entre Claude y Gemini», «planifica en sprints» |
+| `oficina` | Equipo de bots en Orca: un shogun que orquesta, un estratega y un bot por clan, con el circuito de actuación entre ellos | «crea la oficina de bots». Propone cada bot en una tarjeta; solo se crea si la aceptas |
 | `speckit-orca-implement` | Hook de spec-kit: decide si `/speckit.implement` se reparte | **Automática** al escribir `/speckit.implement` |
 | `csr-stack` · `csr-gate` · `csr-audit` | Ficha del stack, puerta de validez, auditoría de seguridad | Automáticas al cerrar tareas, o «pasa los gates» / «audita» |
 
