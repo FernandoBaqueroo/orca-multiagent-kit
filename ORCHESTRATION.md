@@ -8,6 +8,7 @@
   - manual: confirmas el plan de rondas, cada ronda, cada merge y la limpieza
   - semi: confirmas el plan de rondas, el merge final y la limpieza (recomendado)
   - auto: solo confirmas el merge final y la limpieza
+- **Nadie confirma su propio plan**: el plan de rondas lo confirmas tú o, en `semi` y solo si el encargo es de otro agente, sobre algo que ya habías ordenado y sin cambiar su alcance ni sus límites, el agente que dio la orden (`~/.agents/rules/95-multi-agent.md` §Quién confirma el plan de rondas); queda registrado quién confirmó. En `manual`, siempre tú. El merge final y la limpieza, siempre tú.
 - Nunca se mergea a la rama por defecto, se hace push ni se borran worktrees o ramas sin confirmación, en ningún nivel.
 
 ## 1. Reparto
@@ -73,4 +74,4 @@ Todo worktree nuevo queda listo para probar en local antes de que el worker edit
 
 ## 6. Última actualización: 2026-11-16
 
-<!-- omk:plantilla 04c251 0d9da2 11d7e0 27e834 347bcb 3c7bcd 3fa2db 4d4611 5a0609 71513e 793494 7aac63 8105d6 8c83fa 940a7b 9729b7 9f7559 a463fb aa159f b0933d b0cb6a be62a3 c2ef4a c78f7c d398bd da2deb db7367 e36cc0 ecc27b f45123 fd8022 fe3b13 · apartados de la plantilla del kit ya ofrecidos: lo que borres no vuelve con «omk update» -->
+<!-- omk:plantilla 04c251 0d9da2 11d7e0 27e834 347bcb 3c7bcd 3fa2db 4d4611 5a0609 71513e 793494 7aac63 8105d6 8c83fa 940a7b 9729b7 9f7559 a463fb aa159f b0933d b0cb6a be62a3 c2ef4a c78f7c d398bd d49521 da2deb db7367 e36cc0 ecc27b f45123 fd8022 fe3b13 · apartados de la plantilla del kit ya ofrecidos: lo que borres no vuelve con «omk update» -->
