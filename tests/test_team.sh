@@ -32,12 +32,20 @@ fresh
 check "fija proveedores, revisión y roles"              'team set --provider claude --provider codex --cross todas --role casandra=codex --role clio=claude && said "Equipo guardado." && said "Casandra → codex, Clío → claude"'
 check "conserva el comentario de la línea"              'has "- Proveedores activos: claude, codex        <!--"'
 check "escribe la revisión cruzada elegida"             'has "- Revisión cruzada (otro proveedor revisa el diff): todas"'
+check "sensibles escribe el nivel del circuito"         'team set --cross sensibles && has "- Revisión cruzada (otro proveedor revisa el diff): por nivel del circuito (reforzado; estándar en piezas compartidas)" && ! has "unidades L" && team set --cross todas'
 check "las filas van en la tabla, sin el hueco vacío"   '[ "$(rows)" = 2 ] && has "  | Rol Casandra | Casandra / codex | equipo (omk team) |" && ! line "  | | | |"'
 check "repetir lo mismo no cambia nada"                 'cp "$F" "$W/antes" && team set --role casandra=codex && said "Sin cambios" && cmp -s "$F" "$W/antes"'
 check "auto quita un rol"                               'team set --role clio=auto && [ "$(rows)" = 1 ] && ! has "Rol Clío"'
 check "--reset-roles deja solo los roles pedidos"       'team set --reset-roles --role argos=claude && [ "$(rows)" = 1 ] && has "Rol Argos" && ! has "Rol Casandra"'
 check "sin roles vuelve el hueco de la plantilla"       'team set --reset-roles && [ "$(rows)" = 0 ] && line "  | | | |"'
 check "no deja ficheros temporales"                     '[ "$(ls "$W" | grep -c "omk-")" = 0 ]'
+
+echo "== ORCHESTRATION.md instalado con el texto anterior de la revisión cruzada"
+fresh
+sed -i.bak 's/^\(- Revisión cruzada[^:]*:\).*/\1 unidades L y sensibles/' "$F"
+check "se lee como el nivel del circuito"               'has ": unidades L y sensibles" && team && said "Revisión cruzada     por nivel del circuito (reforzado; estándar en piezas compartidas)" && ! said "unidades L"'
+check "otro cambio no toca esa línea"                   'team set --role atlas=claude && has ": unidades L y sensibles"'
+check "elegirla de nuevo la pone al día"                'team set --cross sensibles && ! has "unidades L" && has ": por nivel del circuito (reforzado; estándar en piezas compartidas)"'
 
 echo "== excepciones del usuario y finales de línea"
 fresh

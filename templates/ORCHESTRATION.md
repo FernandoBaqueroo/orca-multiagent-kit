@@ -25,7 +25,7 @@
 - Máximo de workers simultáneos: 2
 - Capturas por revisión visual: 10        <!-- solo las pantallas que cambian; sin número = sin tope -->
 - Commits locales de workers: sí | no
-- Revisión cruzada (otro proveedor revisa el diff): unidades L y sensibles | todas | nunca
+- Revisión cruzada (otro proveedor revisa el diff): por nivel del circuito (reforzado; estándar en piezas compartidas) | todas | nunca
 - Reintentos automáticos por unidad: 1
 - Presupuesto por unidad: el previsto en el plan; si falta, por talla (S 15 min · M 60 min · L se puede delegar; mayor que L se divide) | <minutos fijos>. A 1,5 veces, parada: se te pregunta seguir, recortar o aplazar
 

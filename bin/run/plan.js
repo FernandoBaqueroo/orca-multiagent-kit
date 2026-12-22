@@ -14,6 +14,7 @@ const COST_PER_UNIT = 5;
 const COST_PER_ROUND = 5;
 const COST_PER_SHARED = 10;
 const CROSS_ROLES = new Set(['ariadna', 'perséfone', 'persefone']);
+const CIRCUIT_LEVEL = /^nivel:\s*(directo|est[aá]ndar|reforzado)(?![\p{L}\p{N}])/iu;
 
 const segmentsOf = (pattern) => pattern.replace(/^(\.\/)+/, '').split('/').filter(Boolean);
 // «src/» cubre toda la carpeta (glob.js lo lee como «src/**»): cuenta como comodín.
@@ -227,6 +228,15 @@ function computeWorth(rows) {
   return { saving, cost, verdict, reason };
 }
 
+/** Por qué la unidad exige revisión cruzada (units.md §Reglas del formato), o null. Decide el riesgo, no la talla. */
+function crossReason(fields) {
+  if (CROSS_ROLES.has(String(fields.role || '').toLowerCase())) return 'rol Ariadna/Perséfone';
+  const level = CIRCUIT_LEVEL.exec(String(fields.notes || '').normalize('NFC'))?.[1].toLowerCase();
+  if (level === 'reforzado') return 'nivel reforzado';
+  if (level && level !== 'directo' && (fields.shared || []).length) return 'nivel estándar con piezas compartidas';
+  return null;
+}
+
 /** Todo el cálculo, sin tocar disco: {run, units, rounds, errors, warnings, worth}. */
 function analyze(text, shared = [], run = null) {
   const { units, problems } = parseUnits(text);
@@ -266,8 +276,9 @@ function analyze(text, shared = [], run = null) {
     const sameRound = table.filter((other) => other.round === row.round).length;
     if (row.declaredRound !== null && row.declaredRound !== row.round) warn(row, `round declarado ${row.declaredRound} ≠ calculado ${row.round} (manda el calculado)`);
     if (size === 'S' && row.round >= 1 && sameRound > 1) warn(row, 'talla S en una ronda con otras: agrúpala o hazla inline');
-    const review = units.find((u) => u.id === row.id).fields.review;
-    if ((size === 'L' || CROSS_ROLES.has(String(row.role || '').toLowerCase())) && review !== 'cross') warn(row, 'falta review: cross (talla L o rol Ariadna/Perséfone)');
+    const { fields } = units.find((u) => u.id === row.id);
+    const reason = crossReason(fields);
+    if (reason && fields.review !== 'cross') warn(row, `falta review: cross (${reason})`);
   }
 
   const last = Math.max(0, ...table.map((row) => row.round || 0));

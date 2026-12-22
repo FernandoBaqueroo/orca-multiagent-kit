@@ -83,7 +83,7 @@ La pestaña *Equipo* edita un borrador (se guarda en el panel) y lo escribe en `
 | En el panel | En `ORCHESTRATION.md` §1 |
 |---|---|
 | Proveedores activos (casillas; al menos uno) | `- Proveedores activos: claude, codex` (conserva el comentario) |
-| Revisión cruzada | `- Revisión cruzada (…): unidades L y sensibles` · `todas` · `nunca` |
+| Revisión cruzada | `- Revisión cruzada (…): por nivel del circuito (reforzado; estándar en piezas compartidas)` · `todas` · `nunca`. El texto anterior, `unidades L y sensibles`, se sigue leyendo y equivale al primero |
 | Un proveedor por rol de Olimpo | Una fila `Rol Casandra · Casandra / codex · equipo (omk team)` en «Excepciones al reparto por roles». `references/olimpo.md` la lee como «todas las unidades de ese rol van con ese proveedor» |
 | Roles propios (hasta 10): nombre, qué hace, nivel, revisión, guardarraíl y proveedor | Una fila `**Hermes** · Traducciones · bajo · Argos · … <!-- omk team -->` en «Roles propios del proyecto» y, si lleva proveedor, su fila `Rol Hermes` en las excepciones. Se quitan `\|`, `<`, `>` y saltos de línea del texto |
 | Coordinador | No se escribe: es el agente que lanza *Repartir* |

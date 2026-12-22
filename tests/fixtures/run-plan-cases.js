@@ -122,13 +122,26 @@ check('round declarado distinto del calculado: aviso, manda el calculado', () =>
   assert.match(r.warnings.map((w) => w.message).join('\n'), /round declarado 3 ≠ calculado 1/);
   assert.deepEqual(r.errors, []);
 });
-check('avisos: talla L sin review cross, rol Ariadna, talla S con otras', () => {
+check('avisos: rol Ariadna sin review cross, talla S con otras; la talla L no pide cruzada', () => {
   const r = plan([unit('U1', { size: 'L' }), unit('U2', { role: 'Ariadna' }), unit('U3', { size: 'S' })]);
   const text = r.warnings.map((w) => w.message).join('\n');
   assert.doesNotMatch(text, /U1: talla L/); // L se puede delegar: solo lo mayor que L se divide
-  assert.match(text, /U1: falta review: cross/);
+  assert.doesNotMatch(text, /U1: falta review: cross/);
   assert.match(text, /U2: falta review: cross/);
   assert.match(text, /U3: talla S en una ronda con otras/);
+});
+check('avisos: la revisión cruzada la pide el nivel del circuito que abre notes', () => {
+  const crossWarning = (extra, shared = []) =>
+    plan([unit('U1', extra)], shared).warnings.map((w) => w.message).find((m) => m.includes('review: cross')) || null;
+  const shared = { shared: '[package.json]' };
+  assert.match(crossWarning({ notes: 'nivel: reforzado — pagos · sin reabrir', size: 'M' }), /nivel reforzado/);
+  assert.equal(crossWarning({ notes: 'nivel: reforzado — pagos', review: 'cross' }), null);
+  assert.match(crossWarning({ notes: 'nivel: estándar — dependencias', ...shared }, ['package.json']), /nivel estándar con piezas compartidas/);
+  assert.match(crossWarning({ notes: 'nivel: estándar — x'.normalize('NFD'), ...shared }, ['package.json']), /nivel estándar/);
+  assert.equal(crossWarning({ notes: 'nivel: estándar — API', size: 'L' }), null);
+  assert.equal(crossWarning({ notes: 'nivel: directo — textos', size: 'L', ...shared }, ['package.json']), null);
+  assert.equal(crossWarning({ notes: 'la U2 tiene nivel: reforzado' }), null);
+  assert.equal(crossWarning({ size: 'L' }), null); // units.md anterior al circuito: no se rompe
 });
 
 check('compensa: dos M disjuntas (ahorro 40, coste 15), no con poco ahorro, sí en empate', () => {

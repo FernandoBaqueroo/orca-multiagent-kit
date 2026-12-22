@@ -60,7 +60,7 @@ Comprobado contra `orca skills get orchestration` y el `--help` de cada subcoman
 
 **Ahora** (`rules/95-multi-agent.md`), además:
 - **Cuenta rápida**: ahorro por ronda (`Σ t − max t`) contra un coste de coordinación de 5 min por unidad y 5 min por ronda (eran 10 y 10: con ellos dos unidades medianas nunca compensaban), con penalización por cada fichero `shared` que obligue a serializar. Ante un empate, se reparte.
-- **Presupuesto por talla** (S ≤15 min, M 20–60 min, L delegable, mayor que L se divide) y campo opcional `budget` en la unidad. «Atascado» se define: sin progreso durante el doble del presupuesto.
+- **Presupuesto por talla** (S ≤15 min, M 20–60 min, L delegable, mayor que L se divide) y campo opcional `budget` en la unidad. «Atascado» se define: sin progreso visible al llegar a 1,5 veces el presupuesto; con progreso, es una parada y se pregunta al owner.
 - **Reintentos**: como mucho uno automático por unidad, mismo agente si falló el entorno y otro proveedor si falló el razonamiento; después `BLOCKED`.
 - **Ficheros generados** (clientes de API, tipos de BD, lockfiles): no van en el `write` de ninguna unidad; los regenera el coordinador tras integrar.
 - La plantilla `ORCHESTRATION.md` gana tres líneas: revisión cruzada, reintentos y presupuesto.
@@ -72,7 +72,7 @@ Comprobado contra `orca skills get orchestration` y el `--help` de cada subcoman
 | «Ficheros ⊆ `write`», revisado a ojo | `git diff --name-only <base>...<rama>` contra `write`, y contraste de tres listas: git, `files:` del informe y `--files-modified` de Orca |
 | Merge directo; conflicto al final | Ensayo con `git merge-tree --write-tree` (git ≥2.38) antes de tocar el árbol; alternativa `--no-commit` + `--abort` |
 | Orden: prioridad → dependencias | Orden topológico por `depends_on` → prioridad → menos `shared` → diff más pequeño |
-| Revisión cruzada citada en la plantilla, sin proceso | Proceso definido: otro proveedor revisa el diff sin editar. Obligatoria en unidades `L` y sensibles (auth, permisos, cripto, pagos, migraciones) |
+| Revisión cruzada citada en la plantilla, sin proceso | Proceso definido: otro proveedor revisa el diff sin editar. La pide el nivel del circuito, no la talla: siempre en reforzado (auth, permisos, cripto, pagos, migraciones) y, en estándar, en piezas compartidas |
 | Gate del conjunto falla ⇒ «arréglalo» | Localizar la unidad culpable con `git revert -m 1 --no-commit` + `git revert --abort`; arreglo pequeño lo hace el coordinador, grande vuelve como `rework` |
 | Sin forma de deshacer una unidad | `git revert -m 1 <merge>` (estado `reverted`); nunca `reset` de la rama de integración |
 | `[x]` en `tasks.md` por unidad | `[x]` exactamente en las `T###` del `source` |
@@ -84,7 +84,7 @@ Cambios compatibles en `worker-contract.md`:
 - Verificación: **autocomprobación de alcance** con `git diff --name-only` y `git status --porcelain` antes de entregar. Lo que no esté en `write` va a `out_of_write` o se deshace.
 - Informe: campos opcionales `base` y `time`. `files` sale de git, no de memoria. `branch` es la rama real (con Orca la nombra Orca).
 - `succeeded` exige además `out_of_write: ninguno` o justificado. `blocked` se entrega en Orca como `--outcome failed` con `BLOCKED:` (Orca solo acepta `succeeded|failed`).
-- Si el worker va a pasar del doble de su `budget`, manda un checkpoint en vez de seguir en silencio.
+- Al llegar a 1,5 veces su `budget`, el worker para y manda un checkpoint en vez de seguir en silencio.
 
 ## 7. Confianza entre agentes
 

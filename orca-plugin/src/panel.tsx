@@ -114,7 +114,7 @@ const PRESET_OPTIONS: readonly { value: TeamPreset | 'custom'; label: string }[]
 ]
 
 const CROSS_LABEL: Record<CrossReview, string> = {
-  sensibles: 'Unidades L y sensibles',
+  sensibles: 'Según el nivel del circuito',
   todas: 'Todas las unidades',
   nunca: 'Nunca'
 }
