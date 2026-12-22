@@ -33,6 +33,9 @@ Para que confirme el agente que dio la orden (con `semi`; `auto` no espera confi
 - Un plan que cambia después se confirma otra vez con esta misma tabla. El usuario puede confirmar, cambiar o parar en cualquier momento, y lo suyo manda.
 - **La puerta de Claude Code (`omk gate`) no sabe quién contesta**: deja pasar tras cualquier mensaje entrante, también un aviso automático. Que deje pasar no es una confirmación. Una confirmación no se registra con `echo "ORCA: …"`: esa línea es solo del veredicto.
 
+## Antes de fusionar en una rama principal — YOU MUST
+Antes de fusionar, o de pedir que se fusione, en `main`, `develop` o la rama de release del proyecto, el coordinador comprueba qué automatismos dispara esa fusión **leyendo sus disparadores** (workflows de release o publicación, despliegues, etiquetas, paquetes: `.github/workflows/` o su equivalente, y lo que la plataforma despliegue sola) y lo dice en la ficha y en la pregunta de fusión al owner: qué se publica o despliega, o `ninguno` y lo que ha mirado. Lo que no se pueda comprobar desde el repo se dice como no comprobado. Si la fusión publica o despliega, el «sí» tiene que decirlo.
+
 ## Cuándo paralelizar (y cuándo no)
 Paraleliza solo si **todo** se cumple:
 - Hay ≥2 unidades sin dependencia entre sí.

@@ -47,6 +47,7 @@ git merge --no-ff <branch> -m "merge(<run>): U2 <título>"
 - **Batería completa, una vez**: cuando la rama de integración tiene todas las unidades (versión candidata), antes de pedir el merge final. Con alguna unidad reforzada, otra vez si después cambia lo sensible. Las unidades de nivel directo no la piden (`~/.agents/rules/40-testing.md` §Cuándo se ejecuta cada prueba).
 - Fallo ⇒ busca la unidad culpable: el error suele señalarla; si no, prueba `git revert -m 1 --no-commit <merge>` de la última unidad, repite el gate y deshaz el revert (`git revert --abort`) cuando la encuentres. Arreglar la integración es trabajo del coordinador; si el arreglo es grande o de diseño, `rework` a la unidad culpable.
 - Deshacer una unidad ya integrada: `git revert -m 1 <merge>` (estado `reverted`). Nunca `reset` ni reescritura de la rama de integración.
+- **Antes de pedir la fusión** en una rama principal: qué automatismos dispara (`~/.agents/rules/95-multi-agent.md` §Antes de fusionar en una rama principal).
 
 ## 5. Actualizar estado (el coordinador es el único que escribe aquí)
 - spec-kit: marcar `[x]` exactamente las tareas `T###` del `source` de las unidades integradas en `tasks.md`.

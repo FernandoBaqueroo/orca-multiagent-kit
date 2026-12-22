@@ -120,6 +120,7 @@ Una sola ficha de clasificación, sin más prosa:
   RECURSO    U0 inline · U1 subagente · U2 U2r U3 worker
   BASE       origin/main @ 1a2b3c4 (local 3 commits por detrás)
   FUSIÓN     feat/003-recargas → main, con tu OK; luego, limpieza
+  DISPARA    <qué publica o despliega la fusión | ninguno (mirado: …)>
   LÍMITES    2 workers a la vez · 10 capturas por revisión
   BATERÍA    una vez · versión candidata
   SEGURIDAD  U2 · revisor distinto del autor
@@ -133,6 +134,7 @@ Una sola ficha de clasificación, sin más prosa:
 - **Capturas**: el plan lleva el tope de «Capturas por revisión visual» (10 por defecto); las unidades de UI solo capturan pantallas que cambian (`references/adapters/artifact.md`).
 - **Circuito**: la cabecera y `RIESGO` dan el nivel del run (el más alto); la primera tabla, el nivel, el tiempo previsto y la protección propia de cada unidad (§2); `TIEMPO`, el previsto total y la parada (1,5 veces); `BATERÍA` y `SEGURIDAD`, cuándo va la batería completa y qué unidades se revisan. Lo preexistente que se haya visto al planificar va en una fila `DEFERRED`, no en una unidad, salvo seguridad o datos.
 - **Filas**: una fila que no aplica se quita (`MODELOS`, `SEGURIDAD`); lo deducido de la ficha del proyecto va en una fila `FICHA`. Un título o nombre que no cabe se abrevia: nunca se pasa de 70 columnas. En `auto` no lleva la pregunta.
+- **`DISPARA`** (aquí y en el cierre): `~/.agents/rules/95-multi-agent.md` §Antes de fusionar en una rama principal.
 - La fila `MODELOS` solo aparece si `references/olimpo.md` §Modelos ha clasificado un modelo nuevo o tiene algo que avisar. Es informativa: el nivel lo decide el coordinador con evidencia, no se le pregunta al usuario.
 - **Quién confirma**: decídelo antes de enseñar la ficha (`95-multi-agent.md` §Quién confirma el plan de rondas), nunca tú mismo.
   - **El usuario**: sesión directa con él, trabajo nuevo, ficha que cambia su alcance o sus límites, `manual`, o cualquier duda.
@@ -243,6 +245,7 @@ Sigue `references/integrate.md`: revisas cada diff contra su unidad (alcance com
   <gate>      <comando de STACK.md §3>    <PASS/FAIL/SKIPPED/N/A>
 
   DEFERRED   <si aplica; igual BLOCKED>
+  DISPARA    <qué publica o despliega la fusión | ninguno (mirado: …)>
   PENDIENTE  tu OK para fusionar en main (o abro PR) ▌
 ```
 La tabla de gates es la del conjunto, con la batería completa sobre la candidata. `COSTE` es el tiempo que se llevó cada protección y `CAZÓ`, solo fallos graves (`nada` si ninguno).

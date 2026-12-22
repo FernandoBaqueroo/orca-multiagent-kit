@@ -47,7 +47,7 @@ Lo que el coordinador de un reparto (skill `orca`) enseña al usuario va en plac
 | Veredicto secuencial | Ficha de cambio pequeño (§1) |
 | Revisión, subida de nivel, bloqueo, reanudación, limpieza pendiente o hecha | Aviso corto (§6) |
 | Rondas agotadas o 1,5 veces el tiempo previsto | Parada (§6) |
-| Cierre del run (confirmación 2) | Cierre (§8) |
+| Cierre del run (confirmación 2) | Cierre (§8), con lo que dispara la fusión (`95-multi-agent.md` §Antes de fusionar en una rama principal) |
 | Inventario antes de borrar (confirmación 3) | Ficha de limpieza (`references/integrate.md` §6) |
 - **Arranque**: `█ ORCA` + línea `━` hasta el margen, con el estado a la derecha. Un aviso: `█ ORCA ── <AVISO> ──… <ESTADO>`.
 - **Nivel**, por densidad: `░░░` directo · `▒▒▒` estándar · `███` reforzado.
