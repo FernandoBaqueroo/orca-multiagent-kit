@@ -5,6 +5,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Cambiado
+- **Circuito de actuación: la protección la fija el riesgo, no el tamaño.** Antes de tocar nada, cada cambio (y cada unidad de un run) se clasifica por señales de una lista cerrada en tres niveles, directo, estándar o reforzado, que fijan qué se hace antes de implementar, qué pruebas se pasan, la revisión, las rondas de corrección (1, 2, 2) y el presupuesto (`rules/50-done-gate.md` §Circuito de actuación). El tamaño solo decide el reparto. Un revisor solo devuelve por seis motivos graves (comportamiento distinto de los criterios, seguridad, pérdida de datos, contrato roto, lógica nueva sin prueba, límite fijado por el owner); lo demás son notas que cierra el coordinador sin ronda (`rules/60-git-workflow.md` §Revisión), y no repite las pruebas: lee las registradas. La batería completa va una vez, sobre la versión candidata (`rules/40-testing.md` §Cuándo se ejecuta cada prueba). Parada obligatoria al agotar las rondas del nivel o a 1,5 veces el tiempo previsto (antes, el doble), con la pregunta al owner de seguir, recortar o aplazar; lo que ya estaba roto va a su propio trabajo salvo seguridad o datos; el nivel sube si aparece una señal mayor y nunca baja en silencio. Cada unidad y cada run dejan una línea de registro en el ledger (`skills/orca/references/ledger.md` §Registro del circuito) para afinar los umbrales con datos. La skill `orca` lo aplica en el plan de rondas (columna `circuito` y línea de parada), el despacho (`NIVEL:`), la integración y el cierre; las rondas de corrección ya no salen de la talla.
+
 ## [1.10.0] - 2026-12-03
 
 Plugin de Orca v0.10.0 (tarjeta de versión nueva del kit en *Avisos*).

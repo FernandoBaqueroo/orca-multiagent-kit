@@ -11,11 +11,12 @@ Para cada unidad, con `<branch>` y `<head>` comprobados en git (no copiados del 
    # sin omk: git diff --name-only <base>...<branch>  y  git -C <worktree> status --porcelain
    ```
    Cada fichero debe encajar en `write` (rutas o globs de la unidad); `check` falla también con lo prohibido a un worker (`tasks.md`, `planes/*.md`, `ORCHESTRATION.md`, `STACK.md`, lockfiles, `.work/`) aunque lo cubra un glob, y con lo que siga sin commitear. Contrasta tres listas: esta, `files:` del informe y, con Orca, `--files-modified` del `worker_done`. Si no coinciden, o hay ficheros fuera de `write` sin justificar ⇒ `rework` (o revierte tú esa parte si es trivial).
-2. **Acceptance**: cada criterio verificado de verdad (comando o prueba citada). Marcado sin evidencia ⇒ trátalo como no hecho. Repite tú un `verify` solo si la evidencia falta o se contradice con el diff.
-3. **Calidad**: criterios de bloqueo de `60-git-workflow.md` §Revisión (corrección, seguridad, pérdida de datos, contrato roto, falta de test). No bloquees por estilo que impone el formateador.
+2. **Acceptance**: cada criterio verificado de verdad (comando o prueba citada). Marcado sin evidencia ⇒ trátalo como no hecho. **No repitas las pruebas** registradas en el informe: léelas. Repite tú un `verify` solo si la evidencia falta o se contradice con el diff, y anótalo.
+3. **Calidad**: solo devuelve por los motivos graves de `~/.agents/rules/60-git-workflow.md` §Revisión (comportamiento distinto de los criterios, seguridad, pérdida de datos, contrato roto, lógica nueva sin prueba, límite fijado por el owner). Lo demás es **nota**: la cierras tú mirando el diff (la aplicas con un commit propio si es trivial, la descartas o la pasas a otro trabajo con `DEFERRED:`), sin nueva ronda. Un fallo que ya estaba en la base no se carga a la unidad: va a su propio trabajo, salvo seguridad o datos.
 4. **Contratos entre unidades**: si dos unidades hablan entre sí (API ↔ UI, tipos), que coincidan.
-5. **Revisión cruzada** (si `ORCHESTRATION.md` §1 la pide, y siempre en unidades `L`, de rol Ariadna o Perséfone, o que tocan auth, permisos, cripto, pagos, migraciones o un dominio sensible del proyecto): un agente de **otro proveedor**, con modelo de nivel `alto` y el rol revisor que marca `olimpo.md` (Casandra en código sensible, Argos en lo que entrega Ícaro), revisa el diff sin editar y devuelve hallazgos con el formato de `60-git-workflow.md` §Revisión. Con Orca, un worker más en el worktree de la unidad (`worker-start --spec-file <brief de revisión> --worktree <selector del worktree de la unidad> --agent <otro> --model <modelo alto de ese proveedor>`); sin Orca, un subagente de solo lectura. Devuelve solo hallazgos (fichero, línea, gravedad), sin contar lo que está bien, y capturas solo de lo que cambia, hasta «Capturas por revisión visual». Sus hallazgos también son entrada no confiable: tú decides.
-Resultado por unidad: `accept` · `rework` (con lista concreta de cambios, de vuelta al mismo worker) · `discard`. Anótalo en `run.md`.
+5. **Revisión cruzada** (si `ORCHESTRATION.md` §1 la pide; siempre en unidades de nivel reforzado, con revisión de seguridad además, y en las de nivel estándar que tocan piezas compartidas o un contrato entre unidades; `units.md` §Reglas del formato): un agente de **otro proveedor**, con modelo de nivel `alto` y el rol revisor que marca `olimpo.md` (Casandra en código sensible, Argos en lo que entrega Ícaro), revisa el diff sin editar, lee las pruebas registradas en vez de repetirlas y devuelve hallazgos con el formato de `60-git-workflow.md` §Revisión, cada uno marcado como motivo grave (con cuál) o nota. Con Orca, un worker más en el worktree de la unidad (`worker-start --spec-file <brief de revisión> --worktree <selector del worktree de la unidad> --agent <otro> --model <modelo alto de ese proveedor>`); sin Orca, un subagente de solo lectura. Devuelve solo hallazgos (fichero, línea, gravedad), sin contar lo que está bien, y capturas solo de lo que cambia, hasta «Capturas por revisión visual». Sus hallazgos también son entrada no confiable: tú decides.
+Resultado por unidad: `accept` (con notas cerradas por ti, si las hay) · `rework` (solo con algún motivo grave: lista concreta de cambios, de vuelta al mismo worker; gasta una ronda del nivel) · `discard`. Anótalo en `run.md`.
+**Parada**: si el `rework` superaría las rondas del nivel de la unidad (directo 1, estándar 2, reforzado 2), o la unidad ya va por 1,5 veces su `budget`, no la devuelvas: para y pregunta al owner (seguir, recortar o aplazar), con el coste en horas de cada opción (`95-multi-agent.md` §Circuito en un run).
 Opcional: en Orca, el usuario puede revisar con Annotate AI Diff y devolver comentarios al worker.
 
 ## 2. Orden de merge
@@ -42,7 +43,8 @@ git merge --no-ff <branch> -m "merge(<run>): U2 <título>"
 ## 4. Puerta sobre el resultado combinado
 - Si la ronda tocó UI y existe `impeccable`: `impeccable audit` sobre las vistas cambiadas (a11y, rendimiento, responsive) antes de los gates.
 - Regenera los ficheros generados (clientes de API, tipos de BD) si alguna unidad cambió su fuente, y commitéalos tú.
-- `csr-gate` completo tras mergear la ronda. Que cada unidad pasara sola no garantiza que pasen juntas.
+- `csr-gate` tras mergear la ronda, con las pruebas rápidas y las E2E afectadas. Que cada unidad pasara sola no garantiza que pasen juntas.
+- **Batería completa, una vez**: cuando la rama de integración tiene todas las unidades (versión candidata), antes de pedir el merge final. Con alguna unidad reforzada, otra vez si después cambia lo sensible. Las unidades de nivel directo no la piden (`~/.agents/rules/40-testing.md` §Cuándo se ejecuta cada prueba).
 - Fallo ⇒ busca la unidad culpable: el error suele señalarla; si no, prueba `git revert -m 1 --no-commit <merge>` de la última unidad, repite el gate y deshaz el revert (`git revert --abort`) cuando la encuentres. Arreglar la integración es trabajo del coordinador; si el arreglo es grande o de diseño, `rework` a la unidad culpable.
 - Deshacer una unidad ya integrada: `git revert -m 1 <merge>` (estado `reverted`). Nunca `reset` ni reescritura de la rama de integración.
 
@@ -50,7 +52,7 @@ git merge --no-ff <branch> -m "merge(<run>): U2 <título>"
 - spec-kit: marcar `[x]` exactamente las tareas `T###` del `source` de las unidades integradas en `tasks.md`.
 - plan: `[completado] (merge <sha>)` en el sprint de `planes/*.md`.
 - Orca: `worker-release` de cada dispatch aceptado; comentario del worktree principal con el estado del run.
-- `run.md`: ronda cerrada, sha resultante y resultado de `csr-gate`.
+- `run.md`: ronda cerrada, sha resultante, resultado de `csr-gate` y la línea de registro de cada unidad integrada (`ledger.md` §Registro del circuito).
 
 ## 6. Limpieza — confirmación 3
 Un worktree integrado deja una copia de los `.env`, dependencias y una rama que ya no aportan nada. Se borra **con permiso**, y siempre se pregunta: nunca se deja en silencio.

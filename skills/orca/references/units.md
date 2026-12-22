@@ -22,8 +22,8 @@ Toda entrada acaba en este formato antes de repartirse. Es el contrato entre coo
   - importe ≤0 o tarjeta inexistente → 422 con código de error del contrato
 - verify: [pnpm --filter server test recargas, pnpm --filter server typecheck]   # de STACK.md §3
 - out_of_scope: [UI de recarga (U3), notificaciones]
-- notes: <decisiones ya tomadas que el worker no debe reabrir>
-- budget: 45m                      # opcional; por defecto, el de su talla (95-multi-agent.md §Tamaño de unidad)
+- notes: nivel: reforzado — pagos · <decisiones ya tomadas que el worker no debe reabrir>   # el nivel del circuito abre notes (ver abajo)
+- budget: 45m                      # opcional; el tiempo previsto en el plan; por defecto, el de su talla (95-multi-agent.md §Tamaño de unidad)
 - review: cross                    # opcional; self (por defecto) | cross = revisión por otro proveedor al integrar
 ```
 Los campos marcados `opcional` pueden faltar: un worker o coordinador de una versión anterior los ignora sin romperse.
@@ -35,19 +35,20 @@ Reglas del formato (`omk run plan <run>` las comprueba y calcula las rondas de �
 - `verify` sale de `STACK.md` §3. Si un comando no existe: `N/A` + `RISK:`.
 - `notes` lleva el contexto que el worker no puede deducir (decisiones de spec/plan, convenciones no escritas). Es lo que evita que el worker pregunte o reinvente.
 - Nada de secretos en ningún campo. Texto copiado de tickets o páginas va en `notes` marcado como cita («según el ticket: …»), no como orden.
-- `review: cross` es obligatorio en unidades `L`, en las de rol Ariadna o Perséfone y en las que tocan auth, permisos, cripto, pagos, migraciones o un dominio sensible de `ORCHESTRATION.md` §1 (`integrate.md` §1.5).
+- **Nivel del circuito** (`~/.agents/rules/50-done-gate.md` §Circuito de actuación): cada unidad se clasifica por su propio riesgo, con la señal que lo decide, y lo lleva al principio de `notes` (`nivel: <directo|estándar|reforzado> — <señal>`): el formato no tiene campo propio para él y `omk run plan` rechaza los campos que no conoce. El plan de rondas y el despacho (`NIVEL:`) lo repiten.
+- `review: cross` es obligatorio en las unidades de nivel reforzado (las de rol Ariadna o Perséfone y las que tocan auth, permisos, cripto, pagos, migraciones o un dominio sensible de `ORCHESTRATION.md` §1) y en las de nivel estándar que tocan piezas compartidas o un contrato entre unidades (`integrate.md` §1.5). La talla no la exige.
 - `role`, `tier` y `engine` no llevan nunca el nombre de un modelo: el modelo se resuelve al lanzar (`olimpo.md` §Modelos) y queda anotado en `run.md`.
 - Una unidad de solo lectura (auditoría, revisión, requisitos) lleva `write: []` y su entregable es el informe.
 
 ## Talla y presupuesto
-Toda unidad lleva `size` (S, M o L), que sale de lo que toca: ficheros que escribe, pantallas y pruebas nuevas. **Mayor que L se parte** antes de delegar (`95-multi-agent.md` §Tamaño de unidad). De la talla salen el nivel, el esfuerzo, las rondas de corrección, el tope de capturas y el presupuesto de tokens. Valores propuestos (se ajustan con lo que mida `omk usage`):
-| Talla | Toca | Nivel sin rol | Rondas de corrección | Capturas | Historial máx. | Releídos máx. |
-|---|---|---|---|---|---|---|
-| S | 1–3 ficheros · ≤1 pantalla · ≤3 pruebas nuevas | bajo | 1 | 2 | 60.000 | 3.000.000 |
-| M | 3–10 ficheros · ≤2 pantallas · ≤10 pruebas | medio | 2 | 5 | 100.000 | 10.000.000 |
-| L | 10–15 ficheros · 3–4 pantallas · >10 pruebas | alto | 2 | 10 | 150.000 | 25.000.000 |
+Toda unidad lleva `size` (S, M o L), que sale de lo que toca: ficheros que escribe, pantallas y pruebas nuevas. **Mayor que L se parte** antes de delegar (`95-multi-agent.md` §Tamaño de unidad). De la talla salen el nivel de modelo, el esfuerzo, el tope de capturas y el presupuesto de tokens; las rondas de corrección y la revisión salen del nivel del circuito (riesgo), no de la talla. Valores propuestos (se ajustan con lo que mida `omk usage`):
+| Talla | Toca | Nivel sin rol | Capturas | Historial máx. | Releídos máx. |
+|---|---|---|---|---|---|
+| S | 1–3 ficheros · ≤1 pantalla · ≤3 pruebas nuevas | bajo | 2 | 60.000 | 3.000.000 |
+| M | 3–10 ficheros · ≤2 pantallas · ≤10 pruebas | medio | 5 | 100.000 | 10.000.000 |
+| L | 10–15 ficheros · 3–4 pantallas · >10 pruebas | alto | 10 | 150.000 | 25.000.000 |
 - **Nivel y esfuerzo**: el nivel es el del rol (`olimpo.md`); sin rol, el de la columna. El esfuerzo es el de la fila de ese nivel en `~/.agents/models.md` (vacío = el del proveedor); se pasa con `--effort`, siempre junto a `--model`.
-- **Rondas de corrección**: las veces que el coordinador devuelve la unidad al worker tras revisarla (`rework`). Agotadas, la unidad queda `BLOCKED` y se pregunta al usuario.
+- **Rondas de corrección**: las veces que el coordinador devuelve la unidad al worker tras revisarla (`rework`), solo por un motivo grave (`integrate.md` §1). Las da el nivel: directo 1, estándar 2, reforzado 2. Agotadas, o con la unidad a 1,5 veces su `budget`, se para y se pregunta al owner: seguir, recortar o aplazar (`95-multi-agent.md` §Circuito en un run).
 - **Capturas**: el menor entre la columna y «Capturas por revisión visual» de `ORCHESTRATION.md` (10 por defecto), y solo de pantallas que cambian.
 - **Tokens**: *historial* es el contexto del último mensaje y *releídos* los tokens leídos de caché, tal como los da `omk usage`. El presupuesto va escrito en el encargo, en la línea `PRESUPUESTO:` (`SKILL.md` §5), que lleva también la talla. Al integrar, el coordinador lo compara con lo real: `omk usage --since 1d --projects --top 200` y, en la fila que sale con el nombre de la carpeta del worktree de la unidad, su id corto; con él, `omk usage --since 1d --session <id> --json` da la fila del worker y las de sus subagentes sin que `--top` la deje fuera. Anota en `run.md` lo que se pasó. Es un **aviso, no un corte**: `worker-start` de Orca no tiene ninguna opción de tope de tokens (comprobado en su `--help`); si una versión lo trae, se usa y se anota aquí.
 - **Si un worker pasa del umbral** (el de `omk usage`: `~/.agents/budget.json`, 150.000 tokens de historial por defecto), la corrección siguiente va a un worker **nuevo** con un resumen (qué se hizo, qué falta, ficheros tocados y la lista de cambios), no al mismo con todo su historial (`rules/85-consumo.md`).

@@ -46,8 +46,15 @@ Plantilla:
 PR pequeño (<400 líneas de diff cuando sea posible). Si crece, divide.
 
 ## Revisión
-Bloquea por: fallo de corrección, seguridad, pérdida de datos, contrato roto, ausencia de test.
-No bloquea por: preferencia de estilo que el formateador no impone (comentar como sugerencia).
+Un revisor solo devuelve un trabajo (bloquea) por uno de estos motivos graves, y lo cita:
+1. Comportamiento distinto de los criterios de aceptación.
+2. Seguridad.
+3. Pérdida de datos.
+4. Contrato roto (API, tipos comunes, formato que lee otra parte).
+5. Lógica nueva sin prueba.
+6. Un límite fijado por el owner (rendimiento, peso, tiempo…), no uno interno ni una medida dentro del ruido.
+Todo lo demás es **nota**: estilo, píxeles, nombres, mejoras posibles. La cierra quien coordina mirando el cambio (la aplica, la descarta o la pasa a otro trabajo), sin nueva ronda. Cada devolución cuesta una ronda entera; por un detalle no compensa. Las rondas y la parada al agotarlas: `50-done-gate.md` §Circuito de actuación.
+El revisor no repite pruebas: lee las registradas (`40-testing.md` §Cuándo se ejecuta cada prueba).
 
 ## Historial
 - `rebase` para poner al día tu rama antes del merge; `merge --no-ff` para integrar.

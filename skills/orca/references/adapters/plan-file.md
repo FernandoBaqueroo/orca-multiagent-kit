@@ -14,6 +14,8 @@ El de `plan.md` (sprints con `Archivos`, `Depende de`, `Paralelo`, `Criterios de
 | `Paralelo: sí` | candidato a misma ronda que sus hermanos (sujeto a solapes) |
 | Criterios de aceptación | `acceptance` |
 | `Talla` (o, si falta, ficheros, pantallas y pruebas del sprint) | `size` (`units.md` §Talla y presupuesto) |
+| `Nivel` (o, si falta, el de las señales de riesgo de lo que toca el sprint) | principio de `notes` (`units.md` §Reglas del formato) |
+| `Previsto` | `budget` |
 | Sprints marcados `[completado]` | se excluyen |
 
 ## Diferencia clave con `planificar`
