@@ -63,7 +63,7 @@ Cada versión declara en `project-changes.json` (raíz) si exige cambios en los 
 2. `python3 scripts/banner.py assets && bash scripts/check.sh`.
 3. Commit `chore(release): vX.Y.Z` en una rama y abre un PR.
 4. Al fusionarlo, el workflow **Release** se lanza solo (detecta el cambio de `VERSION`): comprueba que coincide con `package.json`, ejecuta las pruebas, crea la release `vX.Y.Z` con el zip y `SHA256SUMS` y publica en npm con Trusted Publishing (sin tokens).
-5. Si una versión ya publicada necesita repetirse, lánzalo a mano: *Actions → Release → Run workflow* con el tag.
+5. Si a una release publicada le falta un ejecutable (por ejemplo, GitHub no consiguió runner), *Actions → Release → Run workflow* con el tag: solo construye los ejecutables de esa etiqueta y los sube a su release, sin crear etiqueta ni release y sin publicar en npm. Si falló la publicación, «Re-run failed jobs» en la ejecución original.
 
 ## Conducta
 

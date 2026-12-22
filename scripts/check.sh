@@ -182,6 +182,18 @@ process.exit(problems.length ? 1 : 0)
 EOF
 else ok "plugin de Orca sin comprobar (no hay node)"; fi
 
+echo "== release.yml (la reparación a mano solo repone ejecutables: ni crea release ni publica en npm)"
+RY=.github/workflows/release.yml; RYOK=1
+ry() { [ "$1" = 0 ] || { RYOK=0; err "$RY: $2"; }; }
+job() { awk -v j="  $1:" '$0 == j {f=1; next} f && /^  [a-z]+:$/ {exit} f' "$RY"; }
+RYREL="$(job release)"; RYEXE="$(job exe)"
+rc=0; grep -qF "if: github.event_name != 'workflow_dispatch'" <<<"$RYREL" || rc=1; ry "$rc" "el job release (publica) debe saltarse en workflow_dispatch"
+rc=0; grep -qE 'needs:.*exe' <<<"$RYREL" && rc=1; ry "$rc" "la publicación no puede depender de los ejecutables"
+rc=0; grep -qE 'id-token|npm publish|gh release (create|edit)|git (tag|push)' <<<"$RYEXE" && rc=1; ry "$rc" "el job exe no puede etiquetar, crear releases ni publicar"
+rc=0; grep -q 'gh release upload "\$TAG" --clobber' <<<"$RYEXE" || rc=1; ry "$rc" "el job exe debe subir con gh release upload --clobber"
+rc=0; grep -F 'inputs.tag' "$RY" | grep -qvE '^[[:space:]]*(TAG|ref):' && rc=1; ry "$rc" "inputs.tag solo puede ir en env o ref, nunca dentro de una orden"
+if [ "$RYOK" = 1 ]; then ok "$RY"; fi
+
 echo "== tamaño del núcleo (≤ 200 líneas)"
 n="$(wc -l < core/AGENTS.md | tr -d ' ')"; [ "$n" -le 200 ] && ok "$n líneas" || err "core/AGENTS.md tiene $n líneas"
 
