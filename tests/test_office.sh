@@ -121,6 +121,7 @@ check "rama catch: no lanza" 'show throw && grep -q "error inesperado" "$OUT"'
 echo "== omk setup y omk update (con el doble de Orca)"
 STATE="$W/orca-state.json"
 export FAKE_ORCA_STATE; FAKE_ORCA_STATE="$(wpath "$STATE")"
+# shellcheck disable=SC2034  # se usa como \$ORCA dentro de las órdenes que check evalúa con eval
 ORCA="$(wpath "$ROOT/tests/fixtures/fake-orca.js")"
 H2="$W/home2"; mkdir -p "$H2/.claude" "$W/cwd"
 # $1 modo, $2 OMK_ORCA, resto: argumentos de omk. Desde una carpeta que no es un proyecto.
