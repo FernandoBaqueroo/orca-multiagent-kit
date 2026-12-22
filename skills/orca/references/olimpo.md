@@ -31,7 +31,7 @@ En la duda entre dos niveles, el superior. Un nivel nunca baja por ahorrar cuota
 | **Perséfone** · datos | Esquema, migraciones, SQL, código legado | medio | `cross` | Única unidad que migra en su ronda. Migración destructiva: no se delega (`ORCHESTRATION.md` §5) |
 | **Proteo** · implementación | API, lógica de servidor, full-stack, investigación técnica, ADR técnicos | medio | propia | Una unidad cada vez; no abre frentes fuera de `write` |
 | **Narciso** · interfaz | Componentes, páginas, estilos, accesibilidad | medio | `impeccable audit` si existe | Sigue el design system del repo; no rediseña por su cuenta |
-| **Ícaro** · integraciones | APIs externas, scripts, automatizaciones, prototipos | medio | Argos siempre | Nunca código sensible: si la unidad toca dinero o auth, es de Ariadna |
+| **Ícaro** · integraciones | APIs externas, scripts, automatizaciones, prototipos | medio | Argos siempre: revisa el diff y lee las pruebas registradas | Nunca código sensible: si la unidad toca dinero o auth, es de Ariadna |
 | **Argos** · verificación | Tests, QA, E2E, comprobación de alcance | medio | — | Solo bloquea por los criterios de `60-git-workflow.md` §Revisión; lo menor va como nota |
 | **Atlas** · plataforma | Infraestructura, CI/CD, tooling, entornos | medio | Casandra si toca secretos o permisos | No despliega ni rota secretos (`ORCHESTRATION.md` §5). Avisa de todo cambio de herramienta en el informe |
 | **Clío** · mecánico | Documentación derivada, índices, tableros, plantillas, formateo, enlaces, extracción | bajo | propia | No decide contenido: si falta un dato, lo pregunta, no lo inventa |
@@ -46,7 +46,7 @@ No son roles de agente: prioridades, fechas, alcance y decisiones de producto. E
 Una unidad que necesita dos roles de nivel distinto está mal cortada: divídela o súbela entera al nivel superior.
 
 ### Relaciones que se convierten en reglas
-- **Ícaro ↔ Argos**: lo que entrega Ícaro no se integra sin que Argos (o el coordinador) repita su `verify`.
+- **Ícaro ↔ Argos**: lo que entrega Ícaro no se integra sin que Argos (o el coordinador) revise el diff y lea el resultado registrado de su `verify`. No lo repite, salvo que la evidencia falte o se contradiga con el diff (`~/.agents/rules/40-testing.md` §Cuándo se ejecuta cada prueba).
 - **Dédalo ↔ Hefesto**: toda decisión de arquitectura pasa por la pregunta pragmática antes de ser `notes` de una unidad.
 - **Atlas ↔ Casandra**: cambios de tooling que tocan permisos, red o secretos llevan revisión de seguridad.
 - **Ariadna ↔ Temis**: en dominio regulado, `acceptance` lo escribe Temis y lo implementa Ariadna; ninguna de las dos hace lo de la otra.

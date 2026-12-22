@@ -14,7 +14,9 @@ const ROLES = [
 ];
 const ROLE_NAME = new Map(ROLES);
 const RESERVED = new Set(['Hefesto', ...ROLE_NAME.values()].map((name) => name.toLocaleLowerCase('es')));
-const CROSS = { sensibles: 'unidades L y sensibles', todas: 'todas', nunca: 'nunca' };
+const CROSS = { sensibles: 'por nivel del circuito (reforzado; estándar en piezas compartidas)', todas: 'todas', nunca: 'nunca' };
+// Texto de `sensibles` hasta la 1.10.0: sigue en los ORCHESTRATION.md ya instalados y se lee como el actual.
+const LEGACY_CROSS = 'unidades L y sensibles';
 const LEVELS = ['alto', 'medio', 'bajo'];
 const AUTONOMY = ['manual', 'semi', 'auto'];
 // Columna «Revisión» de los roles propios, como la escribe olimpo.md.
@@ -206,7 +208,7 @@ function readTeam(text) {
     providers: providersLine
       ? providersLine.match(PROVIDERS_LINE)[2].split(/[\s,]+/).filter((id) => id !== '')
       : null,
-    cross: crossLine ? crossLine.match(CROSS_LINE)[2] : null,
+    cross: crossLine ? crossLine.match(CROSS_LINE)[2].replace(LEGACY_CROSS, CROSS.sensibles) : null,
     roles: fixed
       .map(({ name, provider }) => ({ id: ROLES.find(([, roleName]) => roleName === name)?.[0], provider }))
       .filter(({ id }) => id),

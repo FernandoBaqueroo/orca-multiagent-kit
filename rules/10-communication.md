@@ -39,6 +39,24 @@ Bien (informe, ~15 líneas): `UNIT: U2 · outcome: succeeded` · `role: <rol> ·
 Bien (entre bots): `U2 hecho: informe en <ruta> · PR <url>`. Una línea y una ruta; el detalle se lee solo si hace falta.
 Bien (revisión): `src/api.ts:42 · alta · compara con < en vez de <=`. Sin hallazgos: `sin hallazgos`.
 
+## Placas del coordinador
+Lo que el coordinador de un reparto (skill `orca`) enseña al usuario va en placas: bloque de código, monocromo, **70 columnas** como máximo, **sin emoji ni iconos**. No son prosa ni tabla decorativa: no cuentan para las 4 líneas. Las plantillas están en la skill `orca`; aquí, cuál toca.
+| Momento | Placa |
+|---|---|
+| Veredicto de reparto con plan de rondas (confirmación 1) | Ficha de clasificación (`SKILL.md` §3) |
+| Veredicto secuencial | Ficha de cambio pequeño (§1) |
+| Revisión, subida de nivel, bloqueo, reanudación, limpieza pendiente o hecha | Aviso corto (§6) |
+| Rondas agotadas o 1,5 veces el tiempo previsto | Parada (§6) |
+| Cierre del run (confirmación 2) | Cierre (§8) |
+| Inventario antes de borrar (confirmación 3) | Ficha de limpieza (`references/integrate.md` §6) |
+- **Arranque**: `█ ORCA` + línea `━` hasta el margen, con el estado a la derecha. Un aviso: `█ ORCA ── <AVISO> ──… <ESTADO>`.
+- **Nivel**, por densidad: `░░░` directo · `▒▒▒` estándar · `███` reforzado.
+- **Tamaño**: `▪` pequeño · `▪▪` mediano · `▪▪▪` grande (2-3 unidades) · `▪▪▪▪` grande (4 o más).
+- **Barras de tiempo**: 20 celdas `█` son lo previsto y el exceso sigue en `▓` a la misma escala; por debajo de lo previsto, solo las `█` gastadas. **Rondas**: un `█` por cada una.
+- **Marco doble** (`╔═╗`) solo para la parada, que es cuando decide el owner.
+- La línea `ORCA: …` va dentro de la ficha, al principio de su línea y sin cambiar su texto: la lee el hook (`omk gate`).
+- Workers y bots que reportan a otro no usan placas: su informe de plantilla fija. Las líneas que la skill devuelve al hook de spec-kit tampoco cambian.
+
 ## Lectura de ficheros
 Lee solo lo necesario, con búsqueda dirigida (grep/glob/símbolo) en vez de volcar ficheros enteros. No vuelques en el chat lo leído: solo el fragmento decisivo.
 

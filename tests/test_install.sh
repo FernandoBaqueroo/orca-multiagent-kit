@@ -28,6 +28,9 @@ check "roles de Olimpo instalados"               '[ -f "$H/.agents/skills/orca/r
 check "kit-update instalada con sus references"  '[ -f "$H/.agents/skills/kit-update/SKILL.md" ] && [ -f "$H/.agents/skills/kit-update/references/git.md" ] && [ -f "$H/.agents/skills/kit-update/references/salidas.md" ]'
 check "kit-update enlazada en Claude"            '[ -L "$H/.claude/skills/kit-update" ]'
 check "kit-update enlazada en Antigravity"       '[ -L "$H/.gemini/config/skills/kit-update" ]'
+check "oficina instalada con sus references"     '[ -f "$H/.agents/skills/oficina/SKILL.md" ] && [ -f "$H/.agents/skills/oficina/references/montaje.md" ] && cmp -s "$ROOT/skills/oficina/references/prompt.md" "$H/.agents/skills/oficina/references/prompt.md"'
+check "oficina enlazada en Claude"               '[ -L "$H/.claude/skills/oficina" ]'
+check "oficina enlazada en Antigravity"          '[ -L "$H/.gemini/config/skills/oficina" ]'
 check "models.md creado desde la plantilla"      'cmp -s "$ROOT/templates/models.md" "$H/.agents/models.md"'
 check "--verify pasa"                            'HOME="$H" bash "$INSTALL" --verify >/dev/null 2>&1'
 

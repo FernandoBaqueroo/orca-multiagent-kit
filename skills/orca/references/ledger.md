@@ -39,8 +39,18 @@ Salidas laterales: `rework` (vuelve a `dispatched`), `blocked`, `discarded`, `re
 1. Al confirmar el plan: todas las unidades en `pending`, `status: active`.
 2. **Antes** de lanzar un worker: `dispatching`. Después, con el id que devuelva el motor: `dispatched`. Así una caída entre los dos pasos no acaba en un doble lanzamiento: `dispatching` sin `ref` se comprueba antes de relanzar.
 3. Al recibir el informe: `reported`. Al revisarlo: `accepted`, `rework` o `discarded`.
-4. Tras cada merge: `merged` + sha en el log. Tras cerrar la ronda: línea en el log con el resultado de `csr-gate`.
-5. Al terminar: `status: done` (o `cancelled`) y la rama final. `cleanup: done` si el usuario aprobó la limpieza y se hizo; `cleanup: pending` si dijo que no o si el merge final va por PR y aún no está fusionado.
+4. Tras cada merge: `merged` + sha en el log y la línea de registro de la unidad (§Registro del circuito). Tras cerrar la ronda: línea en el log con el resultado de `csr-gate`.
+5. Al terminar: la línea de registro del run, `status: done` (o `cancelled`) y la rama final. `cleanup: done` si el usuario aprobó la limpieza y se hizo; `cleanup: pending` si dijo que no o si el merge final va por PR y aún no está fusionado.
+
+## Registro del circuito
+Cada unidad integrada (o descartada) y el run al cerrar dejan **una línea** en el log, con `omk run log <run> "<línea>"` (a mano, en `## Log`). Es el paso 4 del circuito (`~/.agents/rules/50-done-gate.md` §Circuito de actuación): sin ella no se puede afinar qué protección compensa.
+```
+- 12:40 registro U2 · nivel reforzado (pagos) · previsto 1h30 · real 2h05 · correcciones 1/2 · cazó: revisión cruzada=contrato roto (código de error 422) · seguridad=— · batería=—
+- 15:10 registro run · nivel reforzado · previsto 5h15 · real 6h02 · paradas 1 (U2 a 1,5×: seguir) · batería completa 1 · cazó: batería=regresión en el historial (U3)
+```
+- `previsto`: el `budget` de la unidad o el del plan; `real`: desde el despacho hasta el merge, pruebas y esperas incluidas.
+- `correcciones`: rondas de corrección usadas / las del nivel. `cazó`: por cada protección que actuó (revisión, revisión cruzada, seguridad, batería, pruebas de la unidad), el fallo grave que encontró, o `—`. Las notas no cuentan.
+- Las subidas de nivel y las paradas también van al log en el momento, con su motivo y la respuesta del owner.
 
 ## Reanudar
 Al empezar, si existe algún `.work/runs/*/run.md` con `status: active` que encaja con la petición (misma feature, mismo plan), **no** planifiques de nuevo: reanuda. Si hay dudas sobre si es el mismo trabajo, una pregunta.
@@ -52,7 +62,11 @@ Al empezar, si existe algún `.work/runs/*/run.md` con `status: active` que enca
    | subagents | Si tu entorno conserva el agente (por nombre o id), pregúntale por su estado. Si no: su worktree y su rama son la verdad (`git log <base>..<branch>`, `git status` en el worktree) |
    | manual | `<worktree>/.work/REPORT.md` y el estado git del worktree |
 3. Unidad `dispatching` sin `ref`, o `dispatched` cuyo intento no se puede probar terminado: **no la relances a ciegas**. Con Orca, sigue `recovery-and-cleanup` de su guía (`worker-show`). En el resto, mira si hay trabajo en su rama antes de decidir.
-4. Informa en una línea y sigue desde el paso del ciclo que toque: `ORCA: reanudado run <run> · ronda <r> · <k>/<n> unidades integradas`.
+4. Informa con este aviso y sigue desde el paso del ciclo que toque:
+   ```
+   █ ORCA ── REANUDADO ────────────────────────────────────────── RONDA 2
+     run 20261107-recargas · 2/4 unidades integradas
+   ```
 5. La confirmación 1 ya dada sigue valiendo para el resto del run, salvo que el plan cambie (unidades nuevas, otro alcance): entonces vuelve a pedirla.
 
 ## Cambiar de motor a mitad de run

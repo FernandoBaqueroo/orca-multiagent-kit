@@ -58,7 +58,8 @@ orca-multiagent-kit/
 │                             60-git-workflow · 70-performance · 75-reliability · 80-supply-chain ·
 │                             90-docs-comments · 95-multi-agent
 ├── skills/                   kit-init · csr-stack · csr-gate · csr-audit
-│                             orca (entrada única) · speckit-orca-implement (hook)
+│                             orca (entrada única) · oficina (bots por clan) ·
+│                             speckit-orca-implement (hook)
 ├── speckit-extension/orca/   hook before_implement de spec-kit
 ├── output-styles/csr-minimal.md   (estilo de salida de Claude Code)
 └── templates/                AGENTS.md · CLAUDE.md · STACK.md · ORCHESTRATION.md · orca.yaml ·
@@ -193,6 +194,7 @@ Igual que antes; lo único que cambia es dónde vive cada cosa.
 | Feature grande sin spec | Pídela con normalidad. Si tiene partes independientes, `orca` propone el reparto sola |
 | Quieres un plan antes | «planifica X en sprints» (`orca`, modo plan) |
 | Bug raro | «carrera entre Claude y Gemini» (`orca`, modo carrera) |
+| Quieres un equipo de bots en Orca | «crea la oficina de bots» (`oficina`): propone un bot por clan y tú aceptas cada tarjeta |
 | No quieres que se reparta | «hazlo tú solo» |
 | Cerrar una tarea | «pasa los gates» (`csr-gate`) |
 | Antes de publicar o tocar algo sensible | «audita la seguridad» (`csr-audit`) |
@@ -230,6 +232,8 @@ Si un `settings.json` o `budget.json` no es JSON válido, `omk budget` no lo toc
 **`omk setup`, `omk install` y `omk update` proponen, no imponen:** si falta o se sale algún valor recomendado hacen una pregunta `[s/N]` solo en una terminal interactiva. **`--yes` aprueba el plugin, no el consumo** (el modelo nunca se pisa en silencio): con `--yes` o sin terminal solo avisan. Para aplicar sin preguntar se usa el comando explícito: `omk budget recomendado --yes`. `omk update` no cambia un valor que ya fijaste (un 3 en `ORCHESTRATION.md`) salvo que aceptes; sí añade la línea nueva de capturas con el valor de la plantilla, como con cualquier campo nuevo. La plantilla de `ORCHESTRATION.md` trae 2 workers y 10 capturas.
 
 **`omk verify`** añade avisos de consumo que **no cuentan como fallo** (el código de salida no cambia): `[1m]` en `~/.claude/settings.json` y en cada perfil de Orca, más de 2 workers, capturas sin tope o umbral ausente.
+
+**La oficina de bots de Orca** (el shogun y un bot por clan; la describe el prompt de la oficina). `omk setup` y `omk update` (salvo con `--no-plugin`) y `omk verify` miran con `orca bot list --json` si existe, **en solo lectura**: `orca` con argumentos fijos, sin shell, 5 s de tiempo máximo, sin leer secretos ni escribir nada de Orca; el CLI es el de `OMK_ORCA` (la ruta de un ejecutable, nunca una orden de shell) o, sin ella, el de la ruta habitual de instalación y después el del `PATH`, solo por entradas absolutas fuera de la carpeta actual, y se ejecuta desde tu carpeta de usuario. Cuenta como **«existe»** que haya un bot orquestador: uno llamado `shogun`, o cuya descripción empiece diciendo que es el shogun (`Soy el shogun…`); el resto solo se cuenta, sobre los 14 bots de la oficina (shogun, estratega y uno por clan; los demás nombres del prompt son roles de workers) («hay N de 14»). Si falta, `setup` y `update` lo dicen y explican cómo montarla (pedírselo al shogun o a tu agente en Orca, o crear los bots a mano en la app): **omk nunca crea bots**. `verify` solo avisa de esa falta (un aviso, sin cambiar la salida). Si no hay `orca`, no responde, se agota el tiempo, es un Orca sin función de bots o contesta algo ilegible, `setup` y `update` lo dicen en una línea y siguen, y `verify` calla; nunca hacen fallar a ninguno de los tres.
 
 Ejemplo de `omk budget`:
 

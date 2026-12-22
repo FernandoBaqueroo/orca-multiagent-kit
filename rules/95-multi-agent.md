@@ -34,9 +34,20 @@ Toda unidad lleva talla (`size` en `units.md`), según lo que toca: ficheros que
 |---|---|---|---|
 | S | 1–3 ficheros, una capa, ≤1 pantalla | ≤ 15 min | No merece worker propio: agrúpala con otra o hazla inline |
 | M | 3–10 ficheros, una user story o sprint, ≤2 pantallas | 20–60 min | Tamaño ideal de worker |
-| L | 10–15 ficheros o 3–4 pantallas | > 60 min | El tope que se delega: con `review: cross` y su presupuesto de tokens |
+| L | 10–15 ficheros o 3–4 pantallas | > 60 min | El tope que se delega, con su presupuesto de tokens |
 | mayor que L | >15 ficheros, >4 pantallas o varias capas sin contrato entre ellas | — | Se parte antes de delegar |
-El presupuesto de cada unidad (`budget` en `units.md`, opcional) por defecto es el de su talla. **Atascado** = sin progreso visible (commits, checkpoints, salida) durante el doble de su presupuesto. De la talla salen también el nivel de modelo, el esfuerzo, las rondas de corrección, el tope de capturas y el presupuesto de tokens: `skills/orca/references/units.md` §Talla y presupuesto.
+El presupuesto de cada unidad (`budget` en `units.md`, opcional) es el tiempo previsto en el plan; si falta, el de su talla. Al llegar a **1,5 veces** su presupuesto: sin progreso visible (commits, checkpoints, salida) está **atascado** (§Reintentos); con progreso, es una parada (§Circuito en un run). De la talla salen también el nivel de modelo, el esfuerzo, el tope de capturas y el presupuesto de tokens: `skills/orca/references/units.md` §Talla y presupuesto. La talla no decide cuánta protección lleva la unidad: eso lo fija su riesgo.
+
+## Circuito en un run
+El circuito de actuación (`50-done-gate.md` §Circuito de actuación) se aplica igual con varios agentes; aquí, lo propio de un run.
+- **El tamaño decide el reparto; el riesgo, la protección**: pequeño, un agente; mediano o grande, unidades en paralelo si compensa (§Cuándo paralelizar). **Cada unidad se clasifica por su propio riesgo**, no por el del conjunto: en un trabajo grande casi todo es de riesgo bajo, y tratarlo entero como su trozo más delicado multiplica las horas.
+- El nivel de cada unidad va en el plan de rondas, en el despacho (`NIVEL:`) y en el ledger. El del run es el más alto de sus unidades y fija la batería completa del conjunto.
+- **Qué devuelve una unidad**: solo los motivos graves de `60-git-workflow.md` §Revisión. Lo demás son notas que cierra el coordinador al integrar, sin nueva ronda (`skills/orca/references/integrate.md` §1).
+- **El revisor no repite pruebas**: lee las registradas en el informe; la batería completa la pasa el coordinador una vez, sobre la rama de integración candidata (`40-testing.md` §Cuándo se ejecuta cada prueba).
+- **Parada — YOU MUST**: una unidad que agota las rondas de su nivel o llega a 1,5 veces su presupuesto, y un run que llega a 1,5 veces el suyo, se paran y se pregunta al owner: seguir, recortar o aplazar, con el coste en horas de cada opción. Ningún coordinador decide por su cuenta una ronda de más.
+- **Lo preexistente** (fallos que ya estaban en la base) no entra en la unidad: va a su propio trabajo, salvo seguridad o datos.
+- **Subida de nivel**: una unidad que destapa una señal de riesgo mayor sube de nivel y se avisa (worker: `BLOCKED:` con la señal; coordinador: una línea al owner con lo que añade). Nunca baja en silencio.
+- **Registro**: cada unidad integrada y el run al cerrar dejan su línea en el ledger (`skills/orca/references/ledger.md` §Registro del circuito).
 
 ## Reintentos
 - Como mucho **un** reintento automático por unidad: mismo agente si el fallo fue de entorno, otro proveedor si fue de razonamiento. Después, la unidad queda `BLOCKED` y sigue el resto del run.
@@ -90,7 +101,7 @@ Vale para los workers (`UNIT:`) y para los bots que reportan a otro bot; el agen
 1. **Silencio mientras trabaja**: sin narrar pasos ni mandar progreso.
 2. **Informe de plantilla fija, ~15 líneas**: estado, PR y SHA, tabla de gates, bloqueos y rol · nivel · agente · modelo (`skills/orca/references/worker-contract.md` §5). El detalle (ejemplos de salida, decisiones, listas largas) va a un fichero (`docs/` o la descripción de la PR) y el informe da su ruta.
 3. **Entre bots, por referencia**: una línea y una ruta (informe, PR, fichero). El bot del clan pasa el informe del worker tal cual; no lo reescribe ni lo resume con otras palabras.
-4. **Solo tres avisos**: plan, bloqueo y hecho. Pasarte del doble de tu presupuesto cuenta como bloqueo.
+4. **Solo tres avisos**: plan, bloqueo y hecho. Llegar a 1,5 veces tu presupuesto cuenta como bloqueo.
 5. **Revisiones**: solo hallazgos (fichero, línea, gravedad); lo que está bien no se cuenta. Capturas solo de lo que cambia y hasta «Capturas por revisión visual» de `ORCHESTRATION.md` (10 por defecto).
 6. **Encargos cortos**: el encargo cita las reglas fijas en una línea en vez de copiarlas y da las rutas exactas a leer.
 No recorta: avisos de seguridad, acciones irreversibles, bloqueos ni el razonamiento. El plan de rondas sigue siendo la tabla completa (`skills/orca` §3).

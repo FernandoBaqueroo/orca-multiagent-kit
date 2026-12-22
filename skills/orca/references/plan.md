@@ -26,13 +26,15 @@ Objetivo: <1–2 líneas> · Creado: AAAA-MM-DD · Estado: en curso
 - Depende de: Sprint 0
 - Paralelo: sí (con Sprint 2)      <!-- sí solo si sus Archivos no se cortan con los del otro -->
 - Agente sugerido: claude | antigravity | cualquiera
-- Talla: S | M | L                 <!-- según ficheros, pantallas y pruebas; de ella salen nivel, esfuerzo, correcciones, capturas y tokens -->
-- Criterios de aceptación:
+- Talla: S | M | L                 <!-- según ficheros, pantallas y pruebas; de ella salen nivel de modelo, esfuerzo, capturas y tokens -->
+- Nivel: directo | estándar | reforzado — <señal de riesgo>   <!-- 50-done-gate.md §Circuito de actuación: fija pruebas, revisión y rondas -->
+- Previsto: <tiempo, pruebas y cola de máquina incluidas>     <!-- parada a 1,5 veces -->
+- Criterios de aceptación:        <!-- medibles y sin código: el plan no lleva el código entero -->
   - ...
 - Verificación:
 ```
-4. Cierra el fichero con la sección `## Reparto`: el veredicto de `SKILL.md` §1 (`ORCA: <N> unidades · <R> rondas` u `ORCA: secuencial — <motivo>`) y la tabla `sprint | depende | paralelo`. Quien implemente el plan después, en esta sesión o en otra, parte de ahí.
-5. Al usuario: ruta del plan + esa sección (nada más). Pregunta una sola cosa: ¿sprint a sprint con visto bueno (modo 2) o en paralelo con orca (modo 3)?
+4. Cierra el fichero con la sección `## Reparto`: el veredicto de `SKILL.md` §1 (`ORCA: <N> unidades · <R> rondas` u `ORCA: secuencial — <motivo>`) y la tabla `sprint | depende | paralelo | nivel | previsto`. Quien implemente el plan después, en esta sesión o en otra, parte de ahí.
+5. Al usuario: la ficha de `SKILL.md` (§3 si reparte, §1 si es secuencial) y la ruta del plan, nada más. Pregunta una sola cosa: ¿sprint a sprint con visto bueno (modo 2) o en paralelo con orca (modo 3)?
 
 ## MODO 2 — Ejecutar un sprint (secuencial, human-in-the-loop)
 Disparador: "comienza el Sprint N de planes/<feature>.md".
@@ -46,5 +48,6 @@ Disparador: el usuario elige paralelo, o "lanza los sprints N y M". Vuelve a `SK
 
 ## Reglas
 - Un sprint mayor que talla L (>15 ficheros, >4 pantallas o varias capas sin contrato entre ellas): divídelo. Cada sprint lleva su talla S, M o L (`units.md` §Talla y presupuesto).
+- Cada sprint lleva su propio nivel, por su riesgo y no por el del plan entero, y su tiempo previsto. Lo que ya estaba roto y aparece al planificar va a un sprint o trabajo aparte, salvo seguridad o datos (`~/.agents/rules/50-done-gate.md` §Circuito de actuación).
 - `Paralelo: sí` es una promesa: compruébala con los `Archivos` reales antes de escribirla.
 - El plan es documentación viva: si un sprint cambia de alcance al implementarse, actualiza su sección (coordinador) y anótalo.

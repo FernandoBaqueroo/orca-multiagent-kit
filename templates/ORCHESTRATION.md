@@ -12,7 +12,7 @@
 
 ## 1. Reparto
 - Proveedores activos: claude        <!-- ids de agente separados por comas, p. ej. claude, antigravity, codex -->
-- Dominios sensibles de este proyecto (rol Ariadna, nivel alto, revisión cruzada):
+- Dominios sensibles de este proyecto (riesgo alto ⇒ nivel reforzado del circuito, rol Ariadna, modelo de nivel alto, revisión cruzada):
   - auth, permisos, cripto, pagos     <!-- añade los tuyos: cálculo fiscal, tenancy, facturación… con sus rutas -->
 - Excepciones al reparto por roles (vacío = se aplica `olimpo.md` tal cual):
   | Unidad, capa o ruta | Rol / proveedor fijado | Motivo |
@@ -25,9 +25,9 @@
 - Máximo de workers simultáneos: 2
 - Capturas por revisión visual: 10        <!-- solo las pantallas que cambian; sin número = sin tope -->
 - Commits locales de workers: sí | no
-- Revisión cruzada (otro proveedor revisa el diff): unidades L y sensibles | todas | nunca
+- Revisión cruzada (otro proveedor revisa el diff): por nivel del circuito (reforzado; estándar en piezas compartidas) | todas | nunca
 - Reintentos automáticos por unidad: 1
-- Presupuesto por unidad: por talla (S 15 min · M 60 min · L se puede delegar; mayor que L se divide) | <minutos fijos>
+- Presupuesto por unidad: el previsto en el plan; si falta, por talla (S 15 min · M 60 min · L se puede delegar; mayor que L se divide) | <minutos fijos>. A 1,5 veces, parada: se te pregunta seguir, recortar o aplazar
 
 ## 2. Shared — ficheros que solo toca una unidad por ronda o el coordinador
 ```

@@ -1,4 +1,4 @@
-# Reglas operativas globales (Orca Multiagent Kit v1.10.0 · CSR + MAW)
+# Reglas operativas globales (Orca Multiagent Kit v1.11.0 · CSR + MAW)
 <!-- Fuente única para todos los agentes (import o enlace). Edita el kit y reinstala; no edites copias. -->
 
 ## 0. Precedencia
@@ -33,7 +33,7 @@ Casos y ejemplos: `~/.agents/rules/10-communication.md`.
 Al empezar en un repo: si existe `./STACK.md`, léelo antes de tocar nada (comandos, versiones, límites, módulos activos). Si no existe (o no hay `./AGENTS.md`), dilo en una línea y ofrece `kit-init` (prepara el proyecto entero) o `csr-stack` (solo la ficha). No inventes comandos de build/test: o están en `STACK.md`, o los verificas en el manifiesto (`package.json`, `pyproject.toml`, `Makefile`…), o preguntas.
 
 ## 4. Puerta de validez (Definition of Done) — YOU MUST
-Ningún código es válido hasta pasar, en orden y sin saltos (módulos en `~/.agents/rules/`):
+Ningún código es válido hasta pasar, en orden y sin saltos (módulos en `~/.agents/rules/`). Antes de la fase 1, clasifica el cambio por su **riesgo** (señales de lista cerrada) en directo, estándar o reforzado: el nivel fija pruebas, revisión y rondas de corrección, y obliga a parar y preguntar al agotar las rondas o a 1,5 veces el tiempo previsto; sube de nivel si aparece una señal mayor y nunca baja en silencio (`50-done-gate.md` §Circuito de actuación).
 1. **Contexto**: código colindante y `STACK.md` leídos; convenciones respetadas.
 2. **Diseño**: caso feliz, errores, límites, concurrencia y entrada hostil considerados.
 3. **Implementación**: `20-clean-code.md` + `lang/<lenguaje>.md`.
@@ -58,6 +58,7 @@ Ningún código es válido hasta pasar, en orden y sin saltos (módulos en `~/.a
 - **Puerta de reparto**: antes de la primera edición de todo trabajo de implementación —prompt de chat, plan aprobado (modo plan de Claude Code, `implementation_plan.md` de Antigravity), plan en fichero (`planes/*.md`), artefacto o ticket— cuenta sus entregables separables (user stories, sprints, módulos, pantallas, endpoints, secciones del plan). Con **≥2**, carga la skill `orca` (sin herramienta de skills: lee `~/.agents/skills/orca/SKILL.md`) y, **antes de la primera edición**, deja su veredicto escrito en el chat (texto visible: decidirlo solo en el razonamiento no cuenta) en una línea: `ORCA: secuencial — <motivo>`, u `ORCA: <N> unidades · …` seguida del plan de rondas, y entonces no se edita nada hasta la respuesta del usuario (salvo autonomía `auto`). En Claude Code lo impone un hook (`omk gate`): regístrala además con `echo "ORCA: …"` (la misma línea), o la edición se deniega. Si compensa (tiempos, solapes) lo decide la skill con sus datos, no tú antes de cargarla. También la cargas si el usuario menciona paralelo, Orca, worktrees o varios agentes.
 - **Todo plan que escribas** (modo plan, `implementation_plan.md`, `planes/*.md`, artefacto) termina con una sección `Reparto` con ese veredicto y, si reparte, la tabla `unidad | ficheros | depende`: lo ve quien lo aprueba y no se pierde al cambiar de contexto. «Implementa el plan» ⇒ se ejecuta según esa sección; si falta, pasa la puerta antes de editar.
 - No pasan por la puerta (y no llevan línea `ORCA:`): preguntas, un solo entregable (hazlo y pasa `csr-gate`), un worker con su unidad (`UNIT:`) y `/speckit.implement`, que llama a `orca` con su hook `before_implement`.
+- **Circuito en un run**: el tamaño decide el reparto; el riesgo, la protección de **cada unidad**. Un revisor solo devuelve por los motivos graves de `60-git-workflow.md` §Revisión (lo demás son notas que cierra el coordinador sin ronda) y no repite pruebas; la batería completa va una vez, sobre la versión candidata; cada unidad y cada run dejan su línea de registro en el ledger (`95-multi-agent.md` §Circuito en un run).
 - Respeta la autonomía de `./ORCHESTRATION.md` (por defecto `semi`: el usuario confirma el plan de rondas, el merge final y la limpieza de worktrees y ramas; nada más, salvo decisiones de producto).
 - **Invariantes — YOU MUST**: (1) una unidad = un worktree = una rama; (2) los ficheros `shared` de `ORCHESTRATION.md` los toca una sola unidad por ronda o el coordinador; (3) un worker no edita `tasks.md`, `planes/*.md`, `ORCHESTRATION.md`, `STACK.md`, lockfiles, ficheros generados ni migraciones ajenas; (4) un worker no mergea, ni hace push, ni borra ramas; (5) todo worker entrega su informe; (6) salir del alcance ⇒ `BLOCKED:` y preguntar; (7) nunca merge a la rama por defecto ni push sin confirmación; (8) ningún worktree nace de una rama local sin contrastar con `origin`, y todo worktree integrado se ofrece para borrar al cerrar el run.
 Detalle: `~/.agents/rules/95-multi-agent.md`.
@@ -81,5 +82,5 @@ Detalle: `~/.agents/rules/95-multi-agent.md`.
 | Conversación larga, tokens, `omk usage` | `85-consumo.md` |
 | Varios agentes, worktrees, Orca | `95-multi-agent.md` |
 | Lenguaje concreto | `lang/<lenguaje>.md` |
-| Skills | `kit-init` · `kit-update` («actualiza el kit») · `orca` · `csr-stack` · `csr-gate` · `csr-audit` · `speckit-orca-implement` (hook) |
+| Skills | `kit-init` · `kit-update` («actualiza el kit») · `orca` · `oficina` (bots por clan) · `csr-stack` · `csr-gate` · `csr-audit` · `speckit-orca-implement` (hook) |
 Lee solo lo que la tarea exige. Leer de más también es desperdicio.

@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const STATE = process.env.FAKE_ORCA_STATE;
+// Con FAKE_BOT_MODE, `bot list` lo contesta el doble de la oficina de bots.
+if (process.argv[2] === 'bot' && process.env.FAKE_BOT_MODE) { require('./fake-bot-orca.js'); return; }
 if (!STATE) { process.stderr.write('fake-orca: falta FAKE_ORCA_STATE\n'); process.exit(1); }
 
 const load = () => {

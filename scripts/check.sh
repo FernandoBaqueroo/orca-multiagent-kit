@@ -123,6 +123,21 @@ for name in MODELS EFFORTS LIMITS RECOMMENDED; do
 done
 if [ "$BUDOK" = 1 ]; then ok "omk budget y la pestaña Consumo del plugin tienen los mismos valores"; fi
 
+echo "== oficina de bots (prompt del owner literal, montaje con todos sus roles)"
+OFP=skills/oficina/references/prompt.md; OFM=skills/oficina/references/montaje.md
+# El prompt es del owner y no se toca. Si el owner entrega otro, se sustituye el fichero y este valor (git hash-object).
+OFSHA=2cc53cdb26a7b53848b084d2aaa731aeda59c06b
+[ "$(git hash-object "$OFP")" = "$OFSHA" ] || err "$OFP no es el prompt literal del owner"
+OFROLES="$(sed -nE 's/^- ([a-z]+(-[a-z]+)?): .*/\1/p' "$OFP")"
+OFCLANS="$(sed -nE 's/^CLAN ([A-Z]+) .*/\1/p' "$OFP" | tr '[:upper:]' '[:lower:]')"
+for r in $OFROLES; do
+  [ "$(grep -E '^\| `' "$OFM" | cut -d'|' -f2,3 | grep -c "\`$r\`")" -eq 1 ] || err "$OFM: el rol $r del prompt no está en una sola fila"
+done
+for c in $OFCLANS; do grep -q "^| \`$c\` |" "$OFM" || err "$OFM: falta el bot del clan $c"; done
+NOFR="$(printf '%s\n' "$OFROLES" | grep -c .)"; NOFB="$(grep -cE '^\| `' "$OFM")"
+[ "$NOFR" -eq 32 ] && [ "$NOFB" -eq 14 ] || err "oficina: $NOFR roles y $NOFB bots (se esperan 32 y 14)"
+ok "$NOFR roles en $NOFB bots"
+
 echo "== rutas neutrales (sin ~/.claude/rules ni ~/.gemini/rules en reglas y skills)"
 # shellcheck disable=SC2088  # se busca el texto literal "~/", no una ruta
 if grep -rnE '~/\.(claude|gemini)/rules' core rules skills templates output-styles >/dev/null; then

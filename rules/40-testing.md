@@ -17,6 +17,16 @@ Excepción única: veto explícito del usuario, declarado con `DEFERRED: sin tes
 - **Propiedad/fuzzing**: en parsers, serializadores, cálculo, criptografía, cualquier cosa con invariantes.
 - **Seguridad**: un test por vulnerabilidad corregida (autorización denegada, payload de inyección, límite de tamaño).
 
+## Cuándo se ejecuta cada prueba (según el nivel del cambio)
+El nivel sale de `50-done-gate.md` §Circuito de actuación. **Batería completa** = la suite entera del proyecto, E2E incluidas; **pruebas rápidas** = formato, lint, tipos y las unitarias y de integración de lo tocado (o la suite rápida entera si tarda poco).
+| Momento | Directo | Estándar | Reforzado |
+|---|---|---|---|
+| Mientras se trabaja y tras cada corrección | Rápidas + E2E afectadas | Rápidas + E2E afectadas, por unidad | Lo de Estándar + las de seguridad; la prueba de lo sensible, escrita antes del código |
+| Batería completa | No | Una vez, sobre la versión candidata | Una vez sobre la candidata, y otra si después cambia lo sensible |
+- La batería completa caza regresiones cruzadas: se pasa sobre lo que se va a fusionar (la rama de integración con todo dentro), no sobre cada intento. Si falla, se arregla y se repite la batería; eso no gasta ronda de quien no causó el fallo.
+- **El revisor no repite pruebas**: lee las registradas (comando, resultado y commit en el informe o en el reporte de gates). Solo ejecuta una si la evidencia falta o se contradice con el diff, y lo dice.
+- **Lógica nueva sin prueba** es motivo de devolución en cualquier nivel (`60-git-workflow.md` §Revisión).
+
 ## Propiedades FIRST
 Fast · Independent (sin orden ni estado compartido) · Repeatable (determinista) · Self-validating (pasa/falla, sin inspección manual) · Timely (con el código, no después).
 
