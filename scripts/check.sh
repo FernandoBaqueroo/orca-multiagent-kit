@@ -123,6 +123,20 @@ for name in MODELS EFFORTS LIMITS RECOMMENDED; do
 done
 if [ "$BUDOK" = 1 ]; then ok "omk budget y la pestaña Consumo del plugin tienen los mismos valores"; fi
 
+echo "== confirmación 1 (quién confirma el plan de rondas; nadie el suyo)"
+CONFOK=1
+conf() { grep -qF -- "$2" "$1" || { CONFOK=0; err "$1: falta «$2»"; }; }
+for f in AGENTS.md templates/AGENTS.md core/AGENTS.md rules/95-multi-agent.md skills/orca/SKILL.md; do
+  conf "$f" "Nadie confirma su propio plan"
+  conf "$f" "agente que dio la orden"
+done
+for f in AGENTS.md templates/AGENTS.md core/AGENTS.md rules/10-communication.md skills/orca/SKILL.md skills/orca/references/plan.md skills/orca/references/integrate.md skills/orca/references/plan-card.md skills/orca/references/ledger.md; do
+  conf "$f" "§Quién confirma el plan de rondas"
+done
+conf rules/95-multi-agent.md "## Quién confirma el plan de rondas"
+conf skills/orca/SKILL.md 'confirm1="<fecha> · <quién>"'
+if [ "$CONFOK" = 1 ]; then ok "la regla está en 95-multi-agent.md y todos los sitios remiten a ella"; fi
+
 echo "== oficina de bots (prompt del owner literal, montaje con todos sus roles)"
 OFP=skills/oficina/references/prompt.md; OFM=skills/oficina/references/montaje.md
 # El prompt es del owner y no se toca. Si el owner entrega otro, se sustituye el fichero y este valor (git hash-object).

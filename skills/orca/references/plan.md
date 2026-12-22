@@ -44,7 +44,7 @@ Disparador: "comienza el Sprint N de planes/<feature>.md".
 4. Aplica, pasa `csr-gate`, y marca el sprint `[completado]` en el plan con fecha.
 
 ## MODO 3 — Ejecutar en paralelo
-Disparador: el usuario elige paralelo, o "lanza los sprints N y M". Vuelve a `SKILL.md` §2 con el adaptador `plan-file`. La aprobación pasa del código propuesto al plan de rondas y al merge final. El plan lo actualiza solo el coordinador.
+Disparador: el usuario elige paralelo, o "lanza los sprints N y M". Vuelve a `SKILL.md` §2 con el adaptador `plan-file`. La aprobación pasa del código propuesto al plan de rondas (lo confirma quien dice `~/.agents/rules/95-multi-agent.md` §Quién confirma el plan de rondas, nunca quien lo escribió) y al merge final (siempre el usuario). El plan lo actualiza solo el coordinador.
 
 ## Reglas
 - Un sprint mayor que talla L (>15 ficheros, >4 pantallas o varias capas sin contrato entre ellas): divídelo. Cada sprint lleva su talla S, M o L (`units.md` §Talla y presupuesto).
