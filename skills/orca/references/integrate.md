@@ -23,7 +23,7 @@ Opcional: en Orca, el usuario puede revisar con Annotate AI Diff y devolver come
 Orden topológico por `depends_on` → prioridad (P1 antes que P2) → la que menos `shared` toca primero → la de diff más pequeño.
 
 ## 3. Integrar en la rama de integración
-Con autonomía `semi` o `auto`, la confirmación 1 del run ya autoriza estos commits y merges (solo en ramas de trabajo y en la rama de integración, nunca en la de por defecto). Con `manual`, pide un «sí» por ronda. Si un worker no hizo commits, haz tú un commit atómico en su worktree con los cambios revisados (`feat(<ámbito>): <unidad>`). Luego, por unidad:
+Con autonomía `semi` o `auto`, la confirmación 1 del run, la dé el usuario o el agente que dio la orden (`~/.agents/rules/95-multi-agent.md` §Quién confirma el plan de rondas), ya autoriza estos commits y merges (solo en ramas de trabajo y en la rama de integración, nunca en la de por defecto). Con `manual`, pide al usuario un «sí» por ronda. Si un worker no hizo commits, haz tú un commit atómico en su worktree con los cambios revisados (`feat(<ámbito>): <unidad>`). Luego, por unidad:
 ```bash
 omk run set <run> <U> status=accepted
 omk run merge <run> <U> --dry-run     # ensayo con merge-tree; sale con 1 y la lista de ficheros si hay conflicto

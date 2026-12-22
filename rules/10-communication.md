@@ -55,7 +55,7 @@ Lo que el coordinador de un reparto (skill `orca`) enseña al usuario va en plac
 - **Barras de tiempo**: 20 celdas `█` son lo previsto y el exceso sigue en `▓` a la misma escala; por debajo de lo previsto, solo las `█` gastadas. **Rondas**: un `█` por cada una.
 - **Marco doble** (`╔═╗`) solo para la parada, que es cuando decide el owner.
 - La línea `ORCA: …` va dentro de la ficha, al principio de su línea y sin cambiar su texto: la lee el hook (`omk gate`).
-- Workers y bots que reportan a otro no usan placas: su informe de plantilla fija. Las líneas que la skill devuelve al hook de spec-kit tampoco cambian.
+- Workers y bots que reportan a otro no usan placas: su informe de plantilla fija. Excepción: la ficha de clasificación del plan de rondas va entera a quien lo confirma, también si es el agente que dio la orden (`95-multi-agent.md` §Quién confirma el plan de rondas). Las líneas que la skill devuelve al hook de spec-kit tampoco cambian.
 
 ## Lectura de ficheros
 Lee solo lo necesario, con búsqueda dirigida (grep/glob/símbolo) en vez de volcar ficheros enteros. No vuelques en el chat lo leído: solo el fragmento decisivo.

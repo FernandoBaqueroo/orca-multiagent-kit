@@ -135,6 +135,13 @@ check('con la respuesta de la persona, pasa', () => {
   equal(pre('s6', t6, 'Edit', editIn('src/a.js')), '', 'Edit');
   equal(pre('s6', t6, 'Agent', { description: 'U1', prompt: 'UNIT: U1' }), '', 'Agent');
 });
+check('anotar uno mismo quién confirmó (omk run meta, o un echo) no abre la puerta', () => {
+  personWrites('s17', 'implementa A, B y C');
+  const t = writeTranscript('s17', [LOAD(), text(PLAN)]);
+  equal(pre('s17', t, 'Bash', { command: 'omk run meta r1 status=active confirm1="2026-11-12T10:12Z · coordinador (msg_1)"' }), '', 'anotar');
+  equal(pre('s17', t, 'Bash', { command: 'echo "confirmado por el coordinador (msg_1)"' }), '', 'echo');
+  if (!denied(pre('s17', t, 'Edit', editIn('src/a.js')))) throw new Error('debía seguir denegando');
+});
 check('repetir el mismo plan ya confirmado no pide otra confirmación', () => {
   const t = writeTranscript('s6', [...fs.readFileSync(t6, 'utf8').trim().split('\n'), text(`Ronda 1 lanzada.\n${PLAN}`)]);
   equal(pre('s6', t, 'Edit', editIn('src/a.js')), '');
