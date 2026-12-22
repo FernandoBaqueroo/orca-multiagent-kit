@@ -126,11 +126,11 @@ if [ "$BUDOK" = 1 ]; then ok "omk budget y la pestaña Consumo del plugin tienen
 echo "== confirmación 1 (quién confirma el plan de rondas; nadie el suyo)"
 CONFOK=1
 conf() { grep -qF -- "$2" "$1" || { CONFOK=0; err "$1: falta «$2»"; }; }
-for f in core/AGENTS.md rules/95-multi-agent.md skills/orca/SKILL.md; do
+for f in AGENTS.md templates/AGENTS.md core/AGENTS.md rules/95-multi-agent.md skills/orca/SKILL.md; do
   conf "$f" "Nadie confirma su propio plan"
   conf "$f" "agente que dio la orden"
 done
-for f in core/AGENTS.md rules/10-communication.md skills/orca/SKILL.md skills/orca/references/plan.md skills/orca/references/integrate.md skills/orca/references/plan-card.md skills/orca/references/ledger.md; do
+for f in AGENTS.md templates/AGENTS.md core/AGENTS.md rules/10-communication.md skills/orca/SKILL.md skills/orca/references/plan.md skills/orca/references/integrate.md skills/orca/references/plan-card.md skills/orca/references/ledger.md; do
   conf "$f" "§Quién confirma el plan de rondas"
 done
 conf rules/95-multi-agent.md "## Quién confirma el plan de rondas"
