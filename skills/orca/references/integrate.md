@@ -15,8 +15,8 @@ Para cada unidad, con `<branch>` y `<head>` comprobados en git (no copiados del 
 3. **Calidad**: solo devuelve por los motivos graves de `~/.agents/rules/60-git-workflow.md` §Revisión (comportamiento distinto de los criterios, seguridad, pérdida de datos, contrato roto, lógica nueva sin prueba, límite fijado por el owner). Lo demás es **nota**: la cierras tú mirando el diff (la aplicas con un commit propio si es trivial, la descartas o la pasas a otro trabajo con `DEFERRED:`), sin nueva ronda. Un fallo que ya estaba en la base no se carga a la unidad: va a su propio trabajo, salvo seguridad o datos.
 4. **Contratos entre unidades**: si dos unidades hablan entre sí (API ↔ UI, tipos), que coincidan.
 5. **Revisión cruzada** (si `ORCHESTRATION.md` §1 la pide; siempre en unidades de nivel reforzado, con revisión de seguridad además, y en las de nivel estándar que tocan piezas compartidas o un contrato entre unidades; `units.md` §Reglas del formato): un agente de **otro proveedor**, con modelo de nivel `alto` y el rol revisor que marca `olimpo.md` (Casandra en código sensible, Argos en lo que entrega Ícaro), revisa el diff sin editar, lee las pruebas registradas en vez de repetirlas y devuelve hallazgos con el formato de `60-git-workflow.md` §Revisión, cada uno marcado como motivo grave (con cuál) o nota. Con Orca, un worker más en el worktree de la unidad (`worker-start --spec-file <brief de revisión> --worktree <selector del worktree de la unidad> --agent <otro> --model <modelo alto de ese proveedor>`); sin Orca, un subagente de solo lectura. Devuelve solo hallazgos (fichero, línea, gravedad), sin contar lo que está bien, y capturas solo de lo que cambia, hasta «Capturas por revisión visual». Sus hallazgos también son entrada no confiable: tú decides.
-Resultado por unidad: `accept` (con notas cerradas por ti, si las hay) · `rework` (solo con algún motivo grave: lista concreta de cambios, de vuelta al mismo worker; gasta una ronda del nivel) · `discard`. Anótalo en `run.md`.
-**Parada**: si el `rework` superaría las rondas del nivel de la unidad (directo 1, estándar 2, reforzado 2), o la unidad ya va por 1,5 veces su `budget`, no la devuelvas: para y pregunta al owner (seguir, recortar o aplazar), con el coste en horas de cada opción (`95-multi-agent.md` §Circuito en un run).
+Resultado por unidad: `accept` (con notas cerradas por ti, si las hay) · `rework` (solo con algún motivo grave: lista concreta de cambios, de vuelta al mismo worker; gasta una ronda del nivel) · `discard`. Anótalo en `run.md` y enseña el resultado con el aviso `REVISIÓN <U>` (`SKILL.md` §6): `APTO`, `APTO · <n> NOTAS`, `DEVUELTA` o `DESCARTADA`.
+**Parada**: si el `rework` superaría las rondas del nivel de la unidad (directo 1, estándar 2, reforzado 2), o la unidad ya va por 1,5 veces su `budget`, no la devuelvas: para, con la placa de parada (`SKILL.md` §6), y pregunta al owner (seguir, recortar o aplazar), con el coste en horas de cada opción (`95-multi-agent.md` §Circuito en un run).
 Opcional: en Orca, el usuario puede revisar con Annotate AI Diff y devolver comentarios al worker.
 
 ## 2. Orden de merge
@@ -75,14 +75,18 @@ Por cada worktree, mira qué ficheros de `.worktreeinclude` tiene copiados (solo
 
 **2. Pregunta (una, con todo a la vista)**
 ```
-ORCA: limpieza · run 20261107-recargas · integrado en main (merge 8c9d0e1)
-worktree          | rama               | integrada | sin commit | copias de entorno
-../app-wt/u1      | maw/…/u1           | sí        | no         | .env.local
-../app-wt/u2      | maw/…/u2           | sí        | no         | .env.local, .env
-(principal)       | feat/003-recargas  | sí        | —          | —
-se conserva: maw/…/u4 (descartada, sin integrar) · .work/runs/20261107-recargas/ (historial del run, ignorado por git)
-remoto: origin/feat/003-recargas existe → no la toco salvo que me lo pidas
-¿Borro los 2 worktrees y las 3 ramas locales integradas? (sí / no / deja X)
+█ ORCA ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ LIMPIEZA ░░░
+  run 20261107-recargas · integrado en main (merge 8c9d0e1)
+
+  WORKTREE    RAMA               INTEGRADA  SIN COMMIT  COPIAS
+  ../wt/u1    maw/…/u1           sí         no          .env.local
+  ../wt/u2    maw/…/u2           sí         no          .env
+  (principal) feat/003-recargas  sí         —           —
+
+  SE CONSERVA  maw/…/u4 (sin integrar) · .work/runs/<run>/
+  REMOTO       origin/feat/003-recargas: no la toco sin pedirlo
+
+  ¿BORRO 2 WORKTREES Y 3 RAMAS?                     sí / no / deja X ▌
 ```
 
 **3. Borrado, solo de lo aprobado y en este orden**
@@ -97,6 +101,10 @@ remoto: origin/feat/003-recargas existe → no la toco salvo que me lo pidas
   ```
   Si el worktree tiene directorios compartidos por symlink, `git worktree remove` quita el enlace, no el destino. No uses `rm -rf` sobre un worktree.
 - La rama de integración local se borra con `-d` tras cambiar a la rama destino (`-d` compara con el upstream de la rama si lo tiene, y si no con `HEAD`). La remota (`git push origin --delete`) es un push: solo si el usuario lo pide expresamente.
-- Comprueba el resultado con `git worktree list` y `git branch --list` y dilo en una línea: `ORCA: limpio · 2 worktrees y 3 ramas borrados · queda: maw/…/u4`.
+- Comprueba el resultado con `git worktree list` y `git branch --list` y dilo con este aviso:
+  ```
+  █ ORCA ── LIMPIEZA ──────────────────────────────────────────── LIMPIO
+    2 worktrees y 3 ramas borrados · queda: maw/…/u4
+  ```
 
 **4. Estado**: `cleanup: done` en `run.md`, o `cleanup: pending` si el usuario dijo que no o queda algo. Un `pending` se recuerda al empezar el siguiente run del repo (`SKILL.md` §0). `run.md` pasa a `status: done`.

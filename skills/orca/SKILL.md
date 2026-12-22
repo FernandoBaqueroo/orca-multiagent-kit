@@ -7,6 +7,8 @@ description: Política de desarrollo orquestado del kit - decide si una tarea co
 
 Un solo punto de entrada. El usuario no tiene que conocer fases ni comandos: tú decides si compensa repartir y, si compensa, llevas el ciclo completo. Detalle en `references/` (léelo solo cuando llegues a ese paso).
 
+**Lo que ve el usuario va en placas** (`~/.agents/rules/10-communication.md` §Placas): 70 columnas, en bloque de código, sin emoji. Las plantillas están en §1, §3, §6 y §8.
+
 **Lo primero que haces al cargar esta skill**: decidir §1 y dejar su veredicto **escrito en el chat**, en una línea que empieza por `ORCA:`. Es texto visible para el usuario, no razonamiento.
 - **Si reparte**: la línea y el plan de rondas (§3) van **antes de llamar a ninguna herramienta de edición**, también antes de la ronda 0: no se toca código hasta que el plan está enseñado (y confirmado, salvo en `auto`). No recortes el reparto porque la sesión vaya justa de presupuesto o de contexto: enseña el plan y dilo en un `RISK:`.
 - **Si es secuencial**: `ORCA: secuencial — <motivo>` también antes de la primera edición; después, hazlo tú.
@@ -37,7 +39,11 @@ Lee `./ORCHESTRATION.md` (si no existe, valores por defecto entre paréntesis):
   | Rama padre | La rama por defecto de `origin` |
   Al cerrar el run, ofrece **una vez** guardar lo deducido en `ORCHESTRATION.md`, `orca.yaml` y `.worktreeinclude` (son ficheros del proyecto: no los edites sin ese «sí»). La tabla antigua «Agentes por capa» sigue valiendo como excepciones.
 - **Run a medias**: si existe `.work/runs/*/run.md` con `status: active` para este mismo trabajo, no planifiques de nuevo: reanuda con `references/ledger.md` §Reanudar.
-- **Limpieza pendiente**: si algún `run.md` tiene `cleanup: pending`, dilo en una línea antes de seguir (`ORCA: limpieza pendiente del run <run> — <n> worktrees, <m> ramas`) y ofrece hacerla (`references/integrate.md` §6).
+- **Limpieza pendiente**: si algún `run.md` tiene `cleanup: pending`, dilo con este aviso antes de seguir y ofrece hacerla (`references/integrate.md` §6):
+  ```
+  █ ORCA ── LIMPIEZA PENDIENTE ───────────────────── RUN 20261030-avisos
+    2 worktrees · 3 ramas · ¿la hago ahora?
+  ```
 - **Motor `omk run`**: lo mecánico del run (estado, rondas, worktrees, alcance, merge y limpieza) lo hace el CLI del kit, no tu memoria. Ejecútalo desde tu checkout (con Orca, tu workspace), donde vive `.work/runs/<run>/`. Si `omk run help` no responde (kit antiguo o sin `omk` en el `PATH`), sigue los pasos a mano de cada referencia y dilo en el plan (`ficha: sin omk run`).
   | Paso | Orden |
   |---|---|
@@ -51,10 +57,23 @@ Lee `./ORCHESTRATION.md` (si no existe, valores por defecto entre paréntesis):
 
 ## 1. ¿Compensa? (decídelo en menos de un minuto)
 Criterio y cuenta rápida en `~/.agents/rules/95-multi-agent.md` §Cuándo paralelizar: ≥2 unidades independientes, `write` disjuntos, ≥15 min cada una, verificables por separado, y el ahorro supera el coste de coordinar.
-- **No compensa** ⇒ una línea `ORCA: secuencial — <motivo>` y:
+- **No compensa** ⇒ ficha de cambio pequeño (abajo), con su línea `ORCA: secuencial — <motivo>`, y:
   - si vienes del hook de spec-kit: termina aquí; `/speckit.implement` continúa normal;
   - si no: hazlo tú directamente y pasa `csr-gate`.
-- **Compensa** ⇒ sigue. Declara: `ORCA: <N> unidades · <R> rondas · motor <orca|subagents|manual> · autonomía <nivel>`.
+- **Compensa** ⇒ sigue. La línea es `ORCA: <N> unidades · <R> rondas · motor <orca|subagents|manual> · autonomía <nivel>` y va al pie de la ficha de clasificación (§3).
+
+**Ficha de un cambio pequeño** (también para cualquier secuencial, con su nivel real en la cabecera y en `RIESGO`):
+```
+█ ORCA ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ DIRECTO ░░░
+  BOTÓN «DUPLICAR TAREA» EN EL MENÚ DE LA FILA
+
+  RIESGO   ░░░ bajo      una pantalla · sin datos ni permisos
+  TAMAÑO   ▪ pequeño     1 entregable · 3 ficheros
+  TIEMPO   1 h 30        parada a las 2 h 15
+
+  ORCA: secuencial — un entregable, un agente
+```
+Riesgo, tamaño y tiempo salen de `50-done-gate.md` §Circuito de actuación; la parada es 1,5 veces el previsto. La línea `ORCA:` es la que registras con `echo`, sin la sangría.
 
 ## 2. Unidades
 Identifica la entrada y lee **solo** su adaptador:
@@ -72,28 +91,49 @@ Cada unidad lleva además su **talla** S, M o L, según lo que toca (ficheros, p
 **Nivel del circuito, por unidad** (`~/.agents/rules/50-done-gate.md` §Circuito de actuación): clasifica cada unidad por su propio riesgo, con las señales de la lista cerrada, no por el del conjunto: directo (bajo), estándar (medio) o reforzado (alto). El nivel fija lo que se hace antes de implementar, las pruebas, la revisión y las rondas de corrección (1, 2, 2); el tamaño solo decide el reparto. Cada unidad lleva también su tiempo previsto (`budget`), con pruebas y cola de máquina; la parada es a 1,5 veces.
 
 ## 3. Plan de rondas — confirmación 1 (`manual`, `semi`)
-Una sola tabla, sin más prosa:
+Una sola ficha de clasificación, sin más prosa:
 ```
-run 20261107-recargas · spec-kit 003-recargas · autonomía semi
-base: origin/main @ 1a2b3c4 (main local iba 3 commits por detrás)
-ronda | unidad                      | talla | circuito   | previsto | rol · nivel     | agente · modelo       | recurso   | ficheros | depende
-0     | U0 setup + foundational     | M     | estándar   | 0h40     | Hefesto · alto  | coordinador           | inline    | 7        | —
-1     | U1 consulta de saldo (P1)   | M     | directo    | 0h45     | Proteo · medio  | claude · <medio>      | subagente | 9        | U0
-1     | U2 recarga con tarjeta (P1) | L     | reforzado  | 1h30     | Ariadna · alto  | claude · <alto>       | worker    | 11       | U0
-2     | U2r revisión cross de U2    | S     | reforzado  | 0h20     | Casandra · alto | antigravity · <alto>  | worker    | lectura  | U2
-2     | U3 historial (P2)           | M     | directo    | 0h45     | Narciso · medio | antigravity · <medio> | worker    | 6        | U1 (comparte layout)
-workers a la vez: máx. 2 · capturas por revisión: 10
-circuito: run reforzado (U2: pagos) · previsto 4h00 · parada a 6h00 · batería completa: una vez, sobre la candidata · seguridad: U2
-modelos: nuevo en antigravity: <id> → nivel medio (alias `pro` del proveedor)
-merge final: feat/003-recargas → main (te lo pediré al terminar; después, la limpieza)
-¿Lanzo? (sí / cambia X)
+█ ORCA ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ REFORZADO ███
+  RECARGAS DE SALDO
+  run 20261107-recargas · spec-kit 003-recargas · autonomía semi
+
+  RIESGO   ███ alto      pagos · datos de usuarios
+  TAMAÑO   ▪▪▪▪ grande   4 unidades · 2 rondas
+  TIEMPO   4 h 00        parada a las 6 h 00
+
+  ┌─────┬───────────────────────┬───────┬─────────┬──────────────────┐
+  │ U0  │ Base común            │ ▒▒▒   │ 0 h 40  │                  │
+  │ U1  │ Consulta de saldo     │ ░░░   │ 0 h 45  │                  │
+  │ U2  │ Recarga con tarjeta   │ ███   │ 1 h 30  │ prueba antes     │
+  │ U2r │ Revisión cruzada U2   │ ███   │ 0 h 20  │ solo lectura     │
+  │ U3  │ Historial             │ ░░░   │ 0 h 45  │                  │
+  └─────┴───────────────────────┴───────┴─────────┴──────────────────┘
+
+  RONDA  U    TALLA  QUIÉN                          FICH.  TRAS
+  0      U0   M      Hefesto alto · coordinador       7    —
+  1      U1   M      Proteo medio · claude <medio>    9    U0
+  1      U2   L      Ariadna alto · claude <alto>    11    U0
+  2      U2r  S      Casandra alto · agy <alto>       —    U2
+  2      U3   M      Narciso medio · agy <medio>      6    U1
+
+  RECURSO    U0 inline · U1 subagente · U2 U2r U3 worker
+  BASE       origin/main @ 1a2b3c4 (local 3 commits por detrás)
+  FUSIÓN     feat/003-recargas → main, con tu OK; luego, limpieza
+  LÍMITES    2 workers a la vez · 10 capturas por revisión
+  BATERÍA    una vez · versión candidata
+  SEGURIDAD  U2 · revisor distinto del autor
+  MODELOS    nuevo en antigravity: <id> → nivel medio
+
+  ORCA: 4 unidades · 2 rondas · motor orca · autonomía semi
+                                                 ¿CONFIRMAS EL PLAN? ▌
 ```
 - `<alto>`, `<medio>`: el valor real de `~/.agents/models.md` para ese proveedor. Sin modelo para ese nivel, esa unidad no va a ese proveedor (`olimpo.md` §Elegir proveedor): el plan no lleva `por defecto`.
-- **Workers a la vez**: el plan nunca pone en una ronda más workers que «Máximo de workers simultáneos» de `ORCHESTRATION.md` (2 por defecto, revisiones incluidas). Las que no caben pasan a la ronda siguiente y la línea `workers a la vez:` lo dice. `omk run plan` calcula las rondas por dependencias y solapes, no por este límite: lo aplicas tú al enseñar la tabla.
+- **Workers a la vez** (`LÍMITES`): el plan nunca pone en una ronda más workers que «Máximo de workers simultáneos» de `ORCHESTRATION.md` (2 por defecto, revisiones incluidas). Las que no caben pasan a la ronda siguiente y la fila `LÍMITES` lo dice. `omk run plan` calcula las rondas por dependencias y solapes, no por este límite: lo aplicas tú al enseñar la tabla.
 - **Capturas**: el plan lleva el tope de «Capturas por revisión visual» (10 por defecto); las unidades de UI solo capturan pantallas que cambian (`references/adapters/artifact.md`).
-- **Circuito**: la columna `circuito` es el nivel de cada unidad (§2) y la línea `circuito:` da el del run (el más alto), el tiempo previsto total, la hora de parada (1,5 veces), cuándo va la batería completa y qué unidades llevan revisión de seguridad. Lo preexistente que se haya visto al planificar va en una línea `DEFERRED:`, no en una unidad, salvo seguridad o datos.
-- La línea `modelos:` solo aparece si `references/olimpo.md` §Modelos ha clasificado un modelo nuevo o tiene algo que avisar. Es informativa: el nivel lo decide el coordinador con evidencia, no se le pregunta al usuario.
-- **Tarjeta del plan** (solo en Orca): crea antes el Run de Orca (`run-create`, `references/engine-orca.md`) y, justo antes de enseñar la tabla, escribe el mismo plan con su id (`orcaRun`) en `.work/runs/<run>/plan.json` (`references/plan-card.md`). El plugin del kit lo enseña en su pestaña Avisos con «Sí» y «Cambiar». La respuesta te llega en tu terminal, o, si corres como chat, como mensaje del buzón del Run con asunto «Respuesta desde el panel: …»: para la **confirmación 1** vale igual que si la escribiera el usuario. Las confirmaciones 2 y 3 (merge final y limpieza) solo valen escritas en el chat. Si no puedes escribir el plan, sigue sin él: la tabla del chat manda.
+- **Circuito**: la cabecera y `RIESGO` dan el nivel del run (el más alto); la primera tabla, el nivel, el tiempo previsto y la protección propia de cada unidad (§2); `TIEMPO`, el previsto total y la parada (1,5 veces); `BATERÍA` y `SEGURIDAD`, cuándo va la batería completa y qué unidades se revisan. Lo preexistente que se haya visto al planificar va en una fila `DEFERRED`, no en una unidad, salvo seguridad o datos.
+- **Filas**: una fila que no aplica se quita (`MODELOS`, `SEGURIDAD`); lo deducido de la ficha del proyecto va en una fila `FICHA`. Un título o nombre que no cabe se abrevia: nunca se pasa de 70 columnas. En `auto` no lleva la pregunta.
+- La fila `MODELOS` solo aparece si `references/olimpo.md` §Modelos ha clasificado un modelo nuevo o tiene algo que avisar. Es informativa: el nivel lo decide el coordinador con evidencia, no se le pregunta al usuario.
+- **Tarjeta del plan** (solo en Orca): crea antes el Run de Orca (`run-create`, `references/engine-orca.md`) y, justo antes de enseñar la ficha, escribe el mismo plan con su id (`orcaRun`) en `.work/runs/<run>/plan.json` (`references/plan-card.md`). El plugin del kit lo enseña en su pestaña Avisos con «Sí» y «Cambiar». La respuesta te llega en tu terminal, o, si corres como chat, como mensaje del buzón del Run con asunto «Respuesta desde el panel: …»: para la **confirmación 1** vale igual que si la escribiera el usuario. Las confirmaciones 2 y 3 (merge final y limpieza) solo valen escritas en el chat. Si no puedes escribir el plan, sigue sin él: la ficha del chat manda.
 - El «sí» autoriza los commits y merges **del run** en ramas de trabajo y en la rama de integración. Con el «sí», `run.md` (`references/ledger.md`, creado por `omk run new`) pasa a `status: active`: desde aquí, cada paso se anota **antes** de hacerlo.
 
 ## 4. Base fresca y base común (U0)
@@ -142,6 +182,39 @@ Antes del primer despacho del run, comprueba que los ficheros de `.worktreeinclu
 - Si hablas con otro bot (el del clan, tu owner), pasa el informe del worker tal cual o su ruta, en una línea; no lo reescribas (`95-multi-agent.md` §Comunicación mínima). Solo tres avisos: plan, bloqueo y hecho.
 - Worker atascado (sin progreso al llegar a 1,5 veces su presupuesto) o `failed`: lee su salida y reintenta **una** vez (mismo agente si fue el entorno, el otro proveedor si fue el razonamiento). Si vuelve a fallar: la unidad queda `BLOCKED` y sigues con el resto. Silencio no es fallo: no relances un intento que no se ha probado cerrado.
 - **Parada** (`95-multi-agent.md` §Circuito en un run): una unidad que agota las rondas de su nivel, o que llega a 1,5 veces su presupuesto con progreso, o el run a 1,5 veces el suyo: para y pregunta al owner (seguir, recortar o aplazar), con el coste en horas. Una **subida de nivel** (señal de riesgo mayor a mitad) se aplica en el acto y se avisa en una línea con lo que añade; nunca se baja en silencio.
+
+**Avisos**, una placa corta cada uno y nada más alrededor. Revisión de una unidad, con sus notas:
+```
+█ ORCA ── REVISIÓN U3 ───────────────────────────────── APTO · 2 NOTAS
+  ·  avatar 4 px bajo en 360 px                cierra el coordinador  
+  ·  falta el tooltip en «Copiar»              cierra el coordinador  
+```
+Subida de nivel (señal y lo que añade):
+```
+█ ORCA ── SUBE DE NIVEL U4 ───────────────────────────────── ░░░ → ███
+  el correo incluye un enlace con token de acceso
+  + revisión de seguridad · + 45 min
+```
+Unidad que se queda `BLOCKED`:
+```
+█ ORCA ── BLOQUEO U3 ───────────────────────────────────────── BLOCKED
+  falló dos veces: el entorno no levanta la base de datos
+  sigo con el resto de la ronda
+```
+**Parada**, el único marco doble, porque decide el owner:
+```
+╔═ ORCA ═ PARADA U2 ══════════════════════════════ LÍMITE DE RONDAS ═╗
+║ RONDAS   ██ de 2                                                   ║
+║ TIEMPO   ████████████████████▓▓▓▓▓▓▓▓▓▓▓  2 h 20 de 1 h 30   155 % ║
+║ BLOQUEA  la recarga se cobra dos veces al reintentar               ║
+╟────────────────────────────────────────────────────────────────────╢
+║ 1  SEGUIR     una ronda más · unos 40 min                          ║
+║ 2  RECORTAR   sin reintento automático en esta entrega             ║
+║ 3  APLAZAR    U2 pasa a su propio trabajo                          ║
+╚════════════════════════════════════════════════════════════════════╝
+```
+Barras de tiempo, rondas y estados: `10-communication.md` §Placas.
+
 - En Orca, deja el estado visible: `orca worktree set --worktree active --comment "<ronda X: n/m unidades>" --json`.
 
 ## 7. Integrar cada ronda
@@ -149,13 +222,25 @@ Sigue `references/integrate.md`: revisas cada diff contra su unidad (alcance com
 
 ## 8. Cierre — confirmación 2
 ```
-ORCA: hecho · 4/4 unidades · 2 rondas · 1h52m
-rama: feat/003-recargas (+1.240/−310, 46 ficheros)
-<tabla de gates del conjunto, con la batería completa sobre la candidata>
-circuito: reforzado · previsto 4h00 · real 4h35 · correcciones 1 · paradas 0 · cazó: <protección>=<fallo grave>, …
-BLOCKED/DEFERRED: <si aplica>
-¿Mergeo feat/003-recargas en main? (o abre PR)
+█ ORCA ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ CIERRE ███
+  TIEMPO   ████████████████████▓▓▓  4 h 35 de 4 h 00   + 15 %
+  RONDAS   U0 █   U1 █   U2 ██   U3 █
+  HECHO    4/4 unidades · 2 rondas · 0 paradas
+  RAMA     feat/003-recargas · +1.240 −310 · 46 ficheros
+
+  PROTECCIÓN            CAZÓ             COSTE
+  seguridad             1 grave · U2     35 min
+  revisión cruzada      1 grave · U2     20 min
+  batería completa      nada             45 min
+  notas sin ronda       5 cerradas       10 min
+
+  GATE        CMD                         ESTADO
+  <gate>      <comando de STACK.md §3>    <PASS/FAIL/SKIPPED/N/A>
+
+  DEFERRED   <si aplica; igual BLOCKED>
+  PENDIENTE  tu OK para fusionar en main (o abro PR) ▌
 ```
+La tabla de gates es la del conjunto, con la batería completa sobre la candidata. `COSTE` es el tiempo que se llevó cada protección y `CAZÓ`, solo fallos graves (`nada` si ninguno).
 Antes de pedir el merge final repite el `git fetch` de §4 (o `omk run start <run> --parent <padre>`, que lo avisa): si `<padre>` ha avanzado, trae `origin/<padre>` a la rama de integración (merge, sin reescribir), repite `csr-gate` y enseña la tabla actualizada.
 
 **Confirmación 3 — limpieza.** Tras el merge final (o cuando el usuario confirme que el PR está fusionado), enseña el inventario de lo que el run ha dejado (worktrees, ramas, copias de `.env`) y pide permiso para borrarlo: `references/integrate.md` §6. No se borra nada sin ese «sí», y el run no se cierra sin haberlo preguntado: con un «no», `cleanup: pending` en `run.md`. Después, la línea de registro del run (`references/ledger.md` §Registro del circuito) y `run.md` a `status: done`.

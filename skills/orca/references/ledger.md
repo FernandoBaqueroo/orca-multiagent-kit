@@ -62,7 +62,11 @@ Al empezar, si existe algún `.work/runs/*/run.md` con `status: active` que enca
    | subagents | Si tu entorno conserva el agente (por nombre o id), pregúntale por su estado. Si no: su worktree y su rama son la verdad (`git log <base>..<branch>`, `git status` en el worktree) |
    | manual | `<worktree>/.work/REPORT.md` y el estado git del worktree |
 3. Unidad `dispatching` sin `ref`, o `dispatched` cuyo intento no se puede probar terminado: **no la relances a ciegas**. Con Orca, sigue `recovery-and-cleanup` de su guía (`worker-show`). En el resto, mira si hay trabajo en su rama antes de decidir.
-4. Informa en una línea y sigue desde el paso del ciclo que toque: `ORCA: reanudado run <run> · ronda <r> · <k>/<n> unidades integradas`.
+4. Informa con este aviso y sigue desde el paso del ciclo que toque:
+   ```
+   █ ORCA ── REANUDADO ────────────────────────────────────────── RONDA 2
+     run 20261107-recargas · 2/4 unidades integradas
+   ```
 5. La confirmación 1 ya dada sigue valiendo para el resto del run, salvo que el plan cambie (unidades nuevas, otro alcance): entonces vuelve a pedirla.
 
 ## Cambiar de motor a mitad de run

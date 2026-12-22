@@ -177,5 +177,5 @@ bash tests/test_speckit.sh     # cuerpo del hook = skill; con specify ≥1.0, in
 A mano, en un proyecto con Orca:
 1. «Implementa U1 y U2 en paralelo» con dos partes independientes: el plan de rondas aparece y, tras el «sí», existe `.work/runs/<run>/run.md`.
 2. Las tareas se ven en Orca con sus dependencias; el coordinador termina el turno tras lanzar la ronda y Orca lo despierta con cada `worker_done`.
-3. Cierra el agente coordinador a mitad de ronda, ábrelo de nuevo y di «sigue el run»: debe responder `ORCA: reanudado run …` sin relanzar las unidades en curso.
+3. Cierra el agente coordinador a mitad de ronda, ábrelo de nuevo y di «sigue el run»: debe responder con el aviso `REANUDADO` sin relanzar las unidades en curso.
 4. Haz que un worker toque un fichero fuera de su `write`: la integración lo marca como `rework`.

@@ -3,7 +3,7 @@
 El plan de rondas de SKILL.md §3, en JSON, para que el plugin del kit en Orca lo enseñe como tarjeta en su pestaña Avisos, con «Sí» y una caja «Cambiar». En un terminal, el plugin lo lee al verte escribir el fichero (hook `agent.tool.after` de tu herramienta de escritura). En un chat de Orca ese hook no llega: lo busca en `.work/runs/*/plan.json` cuando te quedas esperando, y solo coge los escritos después de arrancar Orca. En los dos casos, escríbelo **de una vez** con tu herramienta de escritura, no con un comando de shell.
 
 ## Cuándo y dónde
-- Justo antes de enseñar la tabla del plan, en `.work/runs/<run>/plan.json` del checkout principal (`.work/` está en `.gitignore`).
+- Justo antes de enseñar la ficha del plan, en `.work/runs/<run>/plan.json` del checkout principal (`.work/` está en `.gitignore`).
 - Si el plan cambia tras un «cambia X», vuelve a escribirlo entero con la versión nueva antes de enseñarla.
 - En `auto` también: la tarjeta sale sin botones de confirmar y sirve de aviso.
 
@@ -30,9 +30,9 @@ El plan de rondas de SKILL.md §3, en JSON, para que el plugin del kit en Orca l
 |---|---|
 | `version` | `1` |
 | `run` | El id del run, igual que en `run.md` |
-| `source`, `autonomy`, `base`, `integration`, `merge` | Lo mismo que la cabecera y el pie de la tabla; `null` si no aplica |
-| `units[]` | Una fila de la tabla por unidad, en orden de ronda. `agent`: id del agente (`claude`, `codex`…) o `coordinador`. `model`: el de `~/.agents/models.md`, o `null` si va el de por defecto. `files` y `depends`: texto tal cual sale en la tabla |
-| `notes[]` | Las líneas sueltas del plan (`modelos:`, `ficha:`, avisos), una por elemento |
+| `source`, `autonomy`, `base`, `integration`, `merge` | Lo mismo que la ficha (autonomía, `BASE`, `FUSIÓN`); `null` si no aplica |
+| `units[]` | Una entrada por unidad de la ficha, en orden de ronda. `agent`: id del agente (`claude`, `codex`…) o `coordinador`. `model`: el de `~/.agents/models.md`, o `null` si va el de por defecto. `files` y `depends`: texto tal cual sale en la ficha (`FICH.`, `TRAS`) |
+| `notes[]` | Las filas sueltas de la ficha (`MODELOS`, `FICHA`, avisos), una por elemento |
 | `orcaRun` | El id del Run de Orca (`run_…`, de `orca orchestration run-create`) por cuyo buzón te llega la respuesta si corres como chat; `null` sin Orca. Si no tiene esa forma, el plugin lo ignora |
 
 Límites que el plugin aplica (lo que pase se recorta o se descarta): 60 unidades, 10 notas, 200 caracteres por texto. Nada de secretos ni contenido de `.env`: es un fichero que se enseña.
