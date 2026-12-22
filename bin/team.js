@@ -17,6 +17,8 @@ const RESERVED = new Set(['Hefesto', ...ROLE_NAME.values()].map((name) => name.t
 const CROSS = { sensibles: 'por nivel del circuito (reforzado; estándar en piezas compartidas)', todas: 'todas', nunca: 'nunca' };
 // Texto de `sensibles` hasta la 1.10.0: sigue en los ORCHESTRATION.md ya instalados y se lee como el actual.
 const LEGACY_CROSS = 'unidades L y sensibles';
+/** Si la ficha dice «nunca» (admite comentario, mayúsculas o formato a mano). En nivel reforzado no vale. */
+const isCrossNever = (value) => String(value ?? '').replace(/<!--.*?-->|[`*_]|\.\s*$/g, '').trim().toLowerCase() === CROSS.nunca;
 const LEVELS = ['alto', 'medio', 'bajo'];
 const AUTONOMY = ['manual', 'semi', 'auto'];
 // Columna «Revisión» de los roles propios, como la escribe olimpo.md.
@@ -43,7 +45,7 @@ const HELP = `Uso:
   omk team [show] [--file ruta]      Enseña el equipo de ORCHESTRATION.md
   omk team set [opciones]            Lo cambia
     --provider <id>                  Proveedor activo (repetible; sustituye la lista)
-    --cross sensibles|todas|nunca    Qué unidades revisa otro proveedor
+    --cross sensibles|todas|nunca    Qué unidades revisa otro proveedor (nunca no vale en reforzado)
     --role <rol>=<id>|auto           Fija el proveedor de un rol (repetible); auto lo quita
     --reset-roles                    Quita antes los roles fijados por omk team
     --autonomy manual|semi|auto      Cuántas confirmaciones pide la skill orca (§0)
@@ -297,6 +299,7 @@ function describe(file, team) {
   out.push(`${pad('Proveedores activos')}${team.providers?.length ? team.providers.join(', ') : 'sin línea en §1'}`);
   const cross = team.cross === null ? 'sin línea en §1' : team.cross.includes('|') ? `sin elegir (${team.cross})` : team.cross;
   out.push(`${pad('Revisión cruzada')}${cross}`);
+  if (isCrossNever(team.cross)) out.push(`${pad('')}no vale en nivel reforzado: ahí se ignora y se revisa igual`);
   if (!team.hasTable) out.push(`${pad('Roles fijados')}sin tabla de excepciones en §1`);
   else if (!team.roles.length) out.push(`${pad('Roles fijados')}ninguno: todos los elige el coordinador (olimpo.md)`);
   else {
@@ -352,4 +355,4 @@ function main(args, { cwd = process.cwd(), out = console.log, err = console.erro
   }
 }
 
-module.exports = { main, parseArgs, readTeam, applyTeam, ROLES, MARK, HELP };
+module.exports = { main, parseArgs, readTeam, applyTeam, isCrossNever, ROLES, MARK, HELP };

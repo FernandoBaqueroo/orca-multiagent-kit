@@ -116,7 +116,7 @@ const PRESET_OPTIONS: readonly { value: TeamPreset | 'custom'; label: string }[]
 const CROSS_LABEL: Record<CrossReview, string> = {
   sensibles: 'Según el nivel del circuito',
   todas: 'Todas las unidades',
-  nunca: 'Nunca'
+  nunca: 'Nunca (salvo nivel reforzado)'
 }
 const CROSS_OPTIONS = CROSS_REVIEW.map((value) => ({ value, label: CROSS_LABEL[value] }))
 const LEVEL_OPTIONS = ROLE_LEVELS.map((value) => ({ value, label: `Nivel ${value}` }))
@@ -467,6 +467,11 @@ function Team() {
               if (cross) editTeam({ cross })
             }}
           />
+          {draft.cross === 'nunca' ? (
+            <Text muted size="sm">
+              En nivel reforzado «Nunca» se ignora: otro proveedor revisa igual y se avisa.
+            </Text>
+          ) : null}
           <Collapsible
             title="Roles de Olimpo"
             description={fixed === 0 ? 'Todos los elige el coordinador' : `${fixed} de ${TEAM_ROLES.length} fijados`}
